@@ -1,0 +1,200 @@
+/* =====================================================================
+   KadaiMate - Voice Assistant & Waveform Styles (Enhanced)
+   ===================================================================== */
+
+/* Floating Mic Trigger Button */
+.floating-mic-btn {
+  position: fixed;
+  bottom: 32px;
+  right: 32px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--color-primary-dark);
+  color: var(--color-accent-gold);
+  border: 2px solid var(--color-accent-gold);
+  box-shadow: 0 8px 24px rgba(20, 37, 31, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.85rem;
+  z-index: 400;
+  cursor: pointer;
+  transition: all var(--transition-normal);
+}
+
+.floating-mic-btn:hover {
+  transform: scale(1.08) translateY(-3px);
+  box-shadow: 0 12px 32px rgba(20, 37, 31, 0.45);
+}
+
+/* Pulsing rings when listening */
+.floating-mic-btn.listening {
+  background: #A93226;
+  border-color: #E74C3C;
+  color: #FFFFFF;
+  animation: pulseRings 1.5s infinite;
+}
+
+@keyframes pulseRings {
+  0% {
+    box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 18px rgba(231, 76, 60, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(231, 76, 60, 0);
+  }
+}
+
+/* Voice Assistant Modal Card */
+.voice-modal-content {
+  text-align: center;
+  padding: var(--space-xl);
+}
+
+.voice-status-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+/* Language selector row in voice modal */
+.voice-lang-switcher-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: var(--space-md);
+}
+
+.voice-lang-select {
+  appearance: none;
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-surface-subtle);
+  padding: 6px 28px 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-primary-dark);
+  cursor: pointer;
+}
+
+/* Audio Waveform Visualizer */
+.waveform-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 60px;
+  margin: var(--space-md) 0;
+}
+
+.waveform-bar {
+  width: 5px;
+  height: 12px;
+  background: var(--color-accent-gold);
+  border-radius: var(--radius-full);
+  transition: height 100ms ease, background-color 200ms ease;
+}
+
+.listening .waveform-bar {
+  animation: waveMotion 1.2s infinite ease-in-out;
+}
+
+.listening .waveform-bar:nth-child(1) { animation-delay: 0.0s; }
+.listening .waveform-bar:nth-child(2) { animation-delay: 0.1s; }
+.listening .waveform-bar:nth-child(3) { animation-delay: 0.2s; }
+.listening .waveform-bar:nth-child(4) { animation-delay: 0.3s; }
+.listening .waveform-bar:nth-child(5) { animation-delay: 0.4s; }
+.listening .waveform-bar:nth-child(6) { animation-delay: 0.5s; }
+.listening .waveform-bar:nth-child(7) { animation-delay: 0.4s; }
+.listening .waveform-bar:nth-child(8) { animation-delay: 0.3s; }
+.listening .waveform-bar:nth-child(9) { animation-delay: 0.2s; }
+.listening .waveform-bar:nth-child(10) { animation-delay: 0.1s; }
+
+@keyframes waveMotion {
+  0%, 100% { height: 10px; background: var(--color-accent-gold); }
+  50% { height: 52px; background: #27AE60; }
+}
+
+/* Speaking response animation */
+.speaking .waveform-bar {
+  animation: speakWave 0.8s infinite alternate ease-in-out;
+}
+
+.speaking .waveform-bar:nth-child(odd) { animation-delay: 0.15s; }
+.speaking .waveform-bar:nth-child(even) { animation-delay: 0.3s; }
+
+@keyframes speakWave {
+  from { height: 12px; background: #D9A86C; }
+  to { height: 38px; background: #1A3B2B; }
+}
+
+/* Live Transcript Box */
+.transcript-card {
+  background: var(--color-surface-ivory);
+  border: 1px solid var(--color-surface-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--text-main);
+  margin-bottom: var(--space-md);
+  line-height: 1.5;
+  transition: all var(--transition-fast);
+}
+
+.transcript-placeholder {
+  color: var(--text-subtle);
+  font-style: italic;
+  font-size: 0.95rem;
+}
+
+/* AI Speech Reply Box */
+.ai-reply-card {
+  background: var(--color-primary-dark);
+  color: var(--color-surface-ivory);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  border-left: 4px solid var(--color-accent-gold);
+  text-align: left;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin-bottom: var(--space-md);
+  animation: fadeIn 200ms ease forwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ai-reply-header {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-accent-gold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+/* Fallback Text Input */
+.voice-manual-fallback {
+  display: flex;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+
+.fallback-input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--color-surface-subtle);
+  border-radius: var(--radius-md);
+  outline: none;
+}

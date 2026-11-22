@@ -1,0 +1,73 @@
+/* =====================================================================
+   KadaiMate - Design System Variables & Color Tokens
+   Palette: Deep Forest Green, Dark Green, Warm Ivory, Soft Sage, Muted Gold
+   ===================================================================== */
+
+:root {
+  /* Brand Color Palette */
+  --color-primary-dark: #14251F;    /* Deep Forest Green */
+  --color-primary: #1A3B2B;         /* Secondary Forest Green */
+  --color-primary-light: #244D3A;   /* Elevated Forest Green */
+  --color-surface-ivory: #F5F3ED;   /* Warm Ivory Page Background */
+  --color-surface-card: #FFFFFF;    /* Crisp White Surface */
+  --color-surface-subtle: #ECE9DE;  /* Subtle Warm Border / Hover */
+  --color-accent-sage: #B7D5B0;     /* Soft Sage Accent */
+  --color-accent-sage-dark: #8FA689;/* Darker Sage for borders */
+  --color-accent-gold: #D9A86C;     /* Muted Gold Accent */
+  --color-accent-gold-dark: #B88547;/* Deep Gold */
+
+  /* Text & Typography Colors */
+  --text-main: #111A16;             /* High contrast deep charcoal */
+  --text-muted: #5B6B63;            /* Sophisticated muted slate */
+  --text-subtle: #8A9991;           /* Light text / placeholders */
+  --text-on-primary: #F5F3ED;       /* Ivory text on forest green */
+  --text-gold: #C6904E;             /* Gold highlight */
+
+  /* Semantic Status Colors */
+  --status-success-bg: #EAF5EA;
+  --status-success-text: #1B612C;
+  --status-success-border: #BCE2BE;
+  --status-warning-bg: #FCF5E8;
+  --status-warning-text: #8E5A16;
+  --status-warning-border: #F0D9AD;
+  --status-danger-bg: #FBEFEF;
+  --status-danger-text: #962828;
+  --status-danger-border: #ECCBCB;
+  --status-info-bg: #EFF5F9;
+  --status-info-text: #20597A;
+  --status-info-border: #CCE2EE;
+
+  /* Typography System */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-vernacular: 'Noto Sans Tamil', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Malayalam', 'Noto Sans Kannada', sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, Monaco, monospace;
+
+  /* Spacing Scale */
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+
+  /* Border Radii */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Shadows (Subtle & High-end) */
+  --shadow-subtle: 0 1px 3px rgba(20, 37, 31, 0.04), 0 1px 2px rgba(20, 37, 31, 0.02);
+  --shadow-card: 0 4px 16px rgba(20, 37, 31, 0.05), 0 1px 3px rgba(20, 37, 31, 0.03);
+  --shadow-hover: 0 10px 30px rgba(20, 37, 31, 0.08), 0 2px 6px rgba(20, 37, 31, 0.04);
+  --shadow-modal: 0 24px 60px rgba(20, 37, 31, 0.16), 0 8px 24px rgba(20, 37, 31, 0.08);
+
+  /* Transitions */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}

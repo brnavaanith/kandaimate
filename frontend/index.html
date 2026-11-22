@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KadaiMate – Voice-First Retail SaaS for Indian Kirana Stores</title>
+  
+  <!-- Fonts: Plus Jakarta Sans & Regional Indic Scripts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Chart.js for High-Performance SaaS Charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- KadaiMate Stylesheets -->
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <link rel="stylesheet" href="/static/css/main.css">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+  <link rel="stylesheet" href="/static/css/voice.css">
+</head>
+<body>
+
+  <!-- =====================================================================
+       LANDING PAGE VIEW
+       ===================================================================== -->
+  <div id="landing-view" class="landing-view">
+    <!-- Navbar -->
+    <header class="navbar">
+      <div class="container nav-inner">
+        <div class="brand-logo" data-route="landing">
+          <div class="brand-icon">K</div>
+          <div class="brand-name">Kadai<span>Mate</span></div>
+        </div>
+
+        <ul class="nav-links">
+          <li><a href="#features" class="nav-link">Features</a></li>
+          <li><a href="#languages" class="nav-link">6 Languages</a></li>
+          <li><a href="#benefits" class="nav-link">Benefits</a></li>
+        </ul>
+
+        <div class="nav-actions">
+          <div class="lang-select-wrapper">
+            <select id="global-lang-select" class="lang-select" aria-label="Select Language">
+              <option value="en">English</option>
+              <option value="ta">தமிழ் (Tamil)</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+              <option value="te">తెలుగు (Telugu)</option>
+              <option value="ml">മലയാളം (Malayalam)</option>
+              <option value="kn">ಕನ್ನಡ (Kannada)</option>
+            </select>
+            <span class="lang-icon">▼</span>
+          </div>
+
+          <button class="btn btn-primary" data-route="dashboard" data-i18n="launchApp">
+            Open Dashboard ➔
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero-section container">
+      <div class="hero-badge">
+        <span class="dot"></span>
+        <span>KadaiMate 1.0 • Built for Kirana Shopkeepers</span>
+      </div>
+
+      <h1 class="hero-title">
+        The Intelligent <span class="highlight">Voice-First</span> Store OS for Indian Kiranas
+      </h1>
+
+      <p class="hero-subtitle">
+        Manage inventory, ring up instant sales, record shop expenses, and track customer Udhar (Khata) simply by speaking in Tamil, Hindi, Telugu, Malayalam, Kannada, or English.
+      </p>
+
+      <div class="hero-cta-group">
+        <button class="btn btn-primary btn-lg" data-route="dashboard" data-i18n="launchApp">
+          Open POS Dashboard ➔
+        </button>
+        <button class="btn btn-secondary btn-lg" onclick="VoiceAssistant.startListening()">
+          🎙️ Try Voice Assistant
+        </button>
+      </div>
+
+      <!-- Live Voice Demonstration Widget -->
+      <div style="max-width: 680px; margin: 0 auto; background: var(--color-surface-card); border-radius: var(--radius-lg); padding: var(--space-lg); border: 1px solid var(--color-surface-subtle); box-shadow: var(--shadow-card); text-align: left;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-sm);">
+          <span style="font-weight: 700; font-size: 0.9rem; color: var(--color-primary-dark); text-transform: uppercase; letter-spacing: 0.05em;">Live Voice Assistant Demo</span>
+          <span class="badge badge-sage">AI Ready</span>
+        </div>
+        <p style="font-size: 0.92rem; margin-bottom: var(--space-md);">Click the mic to speak or test these example phrases:</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <button class="btn btn-secondary btn-sm" onclick="VoiceAssistant.submitVoiceCommand('5 kg rice sold for 250 rupees')">
+            🗣️ "5 kg rice sold for ₹250"
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="VoiceAssistant.submitVoiceCommand('இன்றைய விற்பனை எவ்வளவு')">
+            🗣️ "இன்றைய விற்பனை எவ்வளவு"
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="VoiceAssistant.submitVoiceCommand('आज की कुल कमाई बताओ')">
+            🗣️ "आज की कुल कमाई बताओ"
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="features-section container">
+      <div class="section-header">
+        <div class="section-label">Core Capabilities</div>
+        <h2 class="section-title">Everything a modern Kirana needs to thrive</h2>
+        <p>Built with high-precision database transactions, fractional weight calculations, and multilingual voice AI.</p>
+      </div>
+
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon-box">⚡</div>
+          <h3 class="feature-title">Lightning-Fast POS Billing</h3>
+          <p class="feature-desc">Ring up items in seconds with barcode scanning, instant category search, fractional weights, and printable receipts.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-box">🎙️</div>
+          <h3 class="feature-title">Multilingual Voice Commands</h3>
+          <p class="feature-desc">Speak naturally in your mother tongue to record sales, add inventory, check daily profits, and log shop expenses.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-box">📖</div>
+          <h3 class="feature-title">Customer Udhar & Khata Book</h3>
+          <p class="feature-desc">Track credit limits, record customer repayments, maintain running balances, and access chronological audit ledgers.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-box">📦</div>
+          <h3 class="feature-title">Smart Stock Management</h3>
+          <p class="feature-desc">Automatic low-stock alerts, audit history of every stock adjustment, and support for products sold by grams, kilos, or packets.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-box">📊</div>
+          <h3 class="feature-title">Real-Time Business Analytics</h3>
+          <p class="feature-desc">Monitor daily revenue, estimated gross profit margins, fast-moving items, and weekly sales vs. expense trends.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-box">🛡️</div>
+          <h3 class="feature-title">Enterprise-Grade Reliability</h3>
+          <p class="feature-desc">Backed by MySQL 8.0 ACID transactions and thread-safe connection pooling to protect every rupee of your store data.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 Languages Showcase -->
+    <section id="languages" class="container">
+      <div class="languages-showcase">
+        <div class="container" style="text-align: center;">
+          <div class="section-label">Vernacular Voice Support</div>
+          <h2 class="section-title">Six Languages. Zero Language Barriers.</h2>
+          <p>KadaiMate is designed to understand retail shopkeeper terminology in six Indian languages.</p>
+
+          <div class="lang-cards-grid">
+            <div class="lang-card" onclick="I18N.setLanguage('ta'); App.renderAll();">
+              <div class="lang-native">தமிழ்</div>
+              <div class="lang-english">Tamil</div>
+            </div>
+            <div class="lang-card" onclick="I18N.setLanguage('hi'); App.renderAll();">
+              <div class="lang-native">हिन्दी</div>
+              <div class="lang-english">Hindi</div>
+            </div>
+            <div class="lang-card" onclick="I18N.setLanguage('en'); App.renderAll();">
+              <div class="lang-native">English</div>
+              <div class="lang-english">Indian English</div>
+            </div>
+            <div class="lang-card" onclick="I18N.setLanguage('te'); App.renderAll();">
+              <div class="lang-native">తెలుగు</div>
+              <div class="lang-english">Telugu</div>
+            </div>
+            <div class="lang-card" onclick="I18N.setLanguage('ml'); App.renderAll();">
+              <div class="lang-native">മലയാളം</div>
+              <div class="lang-english">Malayalam</div>
+            </div>
+            <div class="lang-card" onclick="I18N.setLanguage('kn'); App.renderAll();">
+              <div class="lang-native">ಕನ್ನಡ</div>
+              <div class="lang-english">Kannada</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer container">
+      <div class="footer-inner">
+        <div class="brand-logo" data-route="landing">
+          <div class="brand-icon">K</div>
+          <div class="brand-name">Kadai<span>Mate</span></div>
+        </div>
+        <p>© 2026 KadaiMate. Built for national technology competitions and modern retail empowerment.</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =====================================================================
+       AUTHENTICATION VIEW (SIGN IN / REGISTER / DEMO ACCESS)
+       ===================================================================== -->
+  <div id="auth-view" class="auth-view" style="display: none;">
+    <div class="auth-card scale-in">
+      <div class="auth-header">
+        <div class="brand-logo" data-route="landing" style="cursor: pointer;">
+          <div class="brand-icon">K</div>
+          <div class="brand-name">Kadai<span>Mate</span></div>
+        </div>
+        <p class="auth-subtitle">Kirana Store Management & AI Voice OS</p>
+      </div>
+
+      <!-- Auth Navigation Tabs -->
+      <div class="auth-nav-tabs">
+        <div id="tab-btn-login" class="auth-tab-btn active" onclick="App.switchAuthTab('login')">
+          Existing Store (Sign In)
+        </div>
+        <div id="tab-btn-register" class="auth-tab-btn" onclick="App.switchAuthTab('register')">
+          New Store (Sign Up)
+        </div>
+      </div>
+
+      <div class="auth-body">
+        <!-- Auth Status/Error Alert Container -->
+        <div id="auth-alert" class="auth-alert" style="display: none;"></div>
+
+        <!-- 1. SIGN IN FORM -->
+        <form id="auth-login-form" onsubmit="App.handleLogin(event)">
+          <!-- Demo Credentials Callout -->
+          <div class="demo-auth-box">
+            <div class="demo-auth-box-title">
+              <span>⚡ Competition & Demo Evaluation</span>
+              <span class="badge badge-gold">Quick Access</span>
+            </div>
+            <p>Use demo credentials: <strong>demo</strong> / <strong>demo123</strong> or click below for instant 1-click access:</p>
+            <button type="button" class="btn btn-gold btn-sm" onclick="App.loginWithDemo()" style="margin-top: 4px; width: 100%;">
+              ⚡ 1-Click Demo Login (Murugan Stores)
+            </button>
+          </div>
+
+          <div class="auth-form-group">
+            <label for="login-username">Username or Mobile Number</label>
+            <div class="auth-input-wrapper">
+              <input type="text" id="login-username" name="username" class="auth-input" placeholder="Enter store username or 10-digit mobile" required autocomplete="username">
+            </div>
+          </div>
+
+          <div class="auth-form-group">
+            <label for="login-password">Password</label>
+            <div class="auth-input-wrapper">
+              <input type="password" id="login-password" name="password" class="auth-input" placeholder="Enter password" required autocomplete="current-password">
+              <button type="button" onclick="App.togglePasswordVisibility('login-password')" style="position: absolute; right: 12px; color: var(--text-muted); cursor: pointer; font-size: 0.9rem;">
+                👁️
+              </button>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; margin-top: -6px; margin-bottom: 14px;">
+            <a href="javascript:void(0)" onclick="App.showForgotPasswordForm()" style="color: var(--color-accent-gold-dark); font-size: 0.85rem; font-weight: 600; text-decoration: none;">
+              Forgot Password?
+            </a>
+          </div>
+
+          <button type="submit" id="login-submit-btn" class="btn btn-primary" style="width: 100%; padding: 12px; margin-top: 4px;">
+            Sign In to Dashboard ➔
+          </button>
+        </form>
+
+        <!-- 2. REGISTER / SIGN UP FORM -->
+        <form id="auth-register-form" onsubmit="App.handleRegister(event)" style="display: none;">
+          <div class="auth-form-group">
+            <label for="reg-owner-name">Full Name *</label>
+            <input type="text" id="reg-owner-name" name="reg_owner_name" class="auth-input" placeholder="e.g. Ramesh Kumar" required autocomplete="name">
+          </div>
+
+          <div class="auth-form-group">
+            <label for="reg-email">Email Address *</label>
+            <input type="email" id="reg-email" name="reg_email" class="auth-input" placeholder="e.g. ramesh@kirana.com" required autocomplete="email">
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="auth-form-group">
+              <label for="reg-shop-name">Store Name</label>
+              <input type="text" id="reg-shop-name" name="reg_shop_name" class="auth-input" placeholder="e.g. Sri Lakshmi Kirana">
+            </div>
+            <div class="auth-form-group">
+              <label for="reg-phone">Mobile Number</label>
+              <input type="tel" id="reg-phone" name="reg_phone" class="auth-input" placeholder="10-digit mobile" autocomplete="tel">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="auth-form-group">
+              <label for="reg-password">Password *</label>
+              <div class="auth-input-wrapper">
+                <input type="password" id="reg-password" name="reg_password" class="auth-input" placeholder="Min 6 chars" required autocomplete="new-password">
+                <button type="button" onclick="App.togglePasswordVisibility('reg-password')" style="position: absolute; right: 8px; color: var(--text-muted); cursor: pointer; font-size: 0.85rem;">
+                  👁️
+                </button>
+              </div>
+            </div>
+
+            <div class="auth-form-group">
+              <label for="reg-confirm-password">Confirm Password *</label>
+              <div class="auth-input-wrapper">
+                <input type="password" id="reg-confirm-password" name="reg_confirm_password" class="auth-input" placeholder="Re-enter password" required autocomplete="new-password">
+                <button type="button" onclick="App.togglePasswordVisibility('reg-confirm-password')" style="position: absolute; right: 8px; color: var(--text-muted); cursor: pointer; font-size: 0.85rem;">
+                  👁️
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="auth-form-group">
+            <label for="reg-language">Preferred Language</label>
+            <select id="reg-language" name="reg_language" class="lang-select" style="width: 100%; border-radius: var(--radius-sm); padding: 10px 12px;">
+              <option value="en">English</option>
+              <option value="ta">தமிழ் (Tamil)</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+              <option value="te">తెలుగు (Telugu)</option>
+              <option value="ml">മലയാളം (Malayalam)</option>
+              <option value="kn">ಕನ್ನಡ (Kannada)</option>
+            </select>
+          </div>
+
+          <button type="submit" id="register-submit-btn" class="btn btn-primary" style="width: 100%; padding: 12px; margin-top: 8px;">
+            Create Store Account ➔
+          </button>
+        </form>
+
+        <!-- 3. FORGOT PASSWORD FORM -->
+        <form id="auth-forgot-form" onsubmit="App.handleForgotPassword(event)" style="display: none;">
+          <div style="margin-bottom: 16px;">
+            <h3 style="margin: 0 0 6px 0; color: var(--color-brand-primary); font-size: 1.1rem;">Reset Store Password</h3>
+            <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem;">Enter your registered email address below. We'll send you a secure 15-minute recovery link.</p>
+          </div>
+
+          <div class="auth-form-group">
+            <label for="forgot-email">Registered Email Address *</label>
+            <input type="email" id="forgot-email" name="forgot_email" class="auth-input" placeholder="e.g. owner@kirana.com" required autocomplete="email">
+          </div>
+
+          <button type="submit" id="forgot-submit-btn" class="btn btn-primary" style="width: 100%; padding: 12px; margin-top: 8px;">
+            Send Password Reset Link ➔
+          </button>
+
+          <div style="text-align: center; margin-top: 16px;">
+            <a href="javascript:void(0)" onclick="App.switchAuthTab('login')" style="color: var(--color-brand-primary); font-size: 0.88rem; font-weight: 600; text-decoration: none;">
+              ← Back to Sign In
+            </a>
+          </div>
+        </form>
+
+        <!-- 4. RESET PASSWORD FORM (TOKEN RECOVERY) -->
+        <form id="auth-reset-form" onsubmit="App.handleResetPassword(event)" style="display: none;">
+          <div style="margin-bottom: 16px;">
+            <h3 style="margin: 0 0 6px 0; color: var(--color-brand-primary); font-size: 1.1rem;">Set New Password</h3>
+            <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem;">Choose a strong new password to protect your store account.</p>
+          </div>
+
+          <input type="hidden" id="reset-token-input" name="reset_token" value="">
+
+          <div class="auth-form-group">
+            <label for="new-password-input">New Password *</label>
+            <div class="auth-input-wrapper">
+              <input type="password" id="new-password-input" name="new_password" class="auth-input" placeholder="Min 6 characters" required autocomplete="new-password">
+              <button type="button" onclick="App.togglePasswordVisibility('new-password-input')" style="position: absolute; right: 12px; color: var(--text-muted); cursor: pointer; font-size: 0.9rem;">
+                👁️
+              </button>
+            </div>
+          </div>
+
+          <div class="auth-form-group">
+            <label for="confirm-new-password-input">Confirm New Password *</label>
+            <div class="auth-input-wrapper">
+              <input type="password" id="confirm-new-password-input" name="confirm_new_password" class="auth-input" placeholder="Re-enter new password" required autocomplete="new-password">
+              <button type="button" onclick="App.togglePasswordVisibility('confirm-new-password-input')" style="position: absolute; right: 12px; color: var(--text-muted); cursor: pointer; font-size: 0.9rem;">
+                👁️
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="reset-submit-btn" class="btn btn-primary" style="width: 100%; padding: 12px; margin-top: 8px;">
+            Save New Password & Sign In ➔
+          </button>
+
+          <div style="text-align: center; margin-top: 16px;">
+            <a href="javascript:void(0)" onclick="App.switchAuthTab('login')" style="color: var(--color-brand-primary); font-size: 0.88rem; font-weight: 600; text-decoration: none;">
+              ← Cancel & Back to Sign In
+            </a>
+          </div>
+        </form>
+      </div>
+
+      <div class="auth-footer">
+        <button class="btn btn-secondary btn-sm" data-route="landing">
+          ← Back to Homepage
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       DASHBOARD SAAS APPLICATION VIEW
+       ===================================================================== -->
+  <div id="dashboard-view" class="app-layout" style="display: none;">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-icon">K</div>
+        <div class="brand-name" style="color: var(--color-surface-ivory);">Kadai<span style="color: var(--color-accent-gold);">Mate</span></div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-item active" data-tab="overview" onclick="App.switchDashboardTab('overview')">
+          <span class="nav-icon">📊</span>
+          <span data-i18n="navOverview">Overview</span>
+        </div>
+        <div class="nav-item" data-tab="pos" onclick="App.switchDashboardTab('pos')">
+          <span class="nav-icon">🛒</span>
+          <span data-i18n="navPOS">POS Billing</span>
+        </div>
+        <div class="nav-item" data-tab="inventory" onclick="App.switchDashboardTab('inventory')">
+          <span class="nav-icon">📦</span>
+          <span data-i18n="navInventory">Inventory</span>
+        </div>
+        <div class="nav-item" data-tab="sales" onclick="App.switchDashboardTab('sales')">
+          <span class="nav-icon">🧾</span>
+          <span data-i18n="navSales">Sales History</span>
+        </div>
+        <div class="nav-item" data-tab="expenses" onclick="App.switchDashboardTab('expenses')">
+          <span class="nav-icon">💸</span>
+          <span data-i18n="navExpenses">Expenses</span>
+        </div>
+        <div class="nav-item" data-tab="khata" onclick="App.switchDashboardTab('khata')">
+          <span class="nav-icon">📖</span>
+          <span data-i18n="navKhata">Customer Khata</span>
+        </div>
+        <div class="nav-item" data-tab="voice" onclick="VoiceAssistant.startListening()">
+          <span class="nav-icon">🎙️</span>
+          <span data-i18n="navVoice">Voice Assistant</span>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-snippet">
+          <div class="user-avatar">KM</div>
+          <div class="user-meta">
+            <div class="user-shop-title">Murugan Kirana Store</div>
+            <div class="user-name-sub">Live MySQL 8.0 • Active</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="App.handleLogout()" title="Sign Out" style="padding: 4px 8px; font-size: 0.75rem; background: rgba(255,255,255,0.08); color: #FFF; border: none;">
+            🚪
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Panel -->
+    <main class="main-content">
+      <!-- Top Action Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="topbar-page-title" class="page-title" data-i18n="navOverview">Overview</h1>
+        </div>
+
+        <div class="topbar-right">
+          <button class="btn btn-secondary btn-sm" data-route="landing" data-i18n="backToHome">
+            🏠 Back to Home
+          </button>
+          <button class="btn btn-primary btn-sm" onclick="App.switchDashboardTab('pos')" data-i18n="newSale">
+            + New Bill
+          </button>
+          <button class="btn btn-gold btn-sm" onclick="VoiceAssistant.startListening()">
+            🎙️ Voice AI
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="App.handleLogout()" style="color: var(--status-danger-text);">
+            Sign Out
+          </button>
+        </div>
+      </header>
+
+      <div class="page-body">
+        <!-- -------------------------------------------------------------
+             TAB 1: OVERVIEW & ANALYTICS
+             ------------------------------------------------------------- -->
+        <div id="tab-overview" class="tab-content">
+          <!-- KPI Metrics Grid -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-header">
+                <span class="kpi-label" data-i18n="todayRevenue">Today's Revenue</span>
+                <span class="kpi-icon">💰</span>
+              </div>
+              <div id="metric-today-revenue" class="kpi-value">₹0.00</div>
+              <div class="kpi-subtext"><span id="metric-today-orders">0</span> orders recorded today</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-header">
+                <span class="kpi-label" data-i18n="todayExpenses">Today's Expenses</span>
+                <span class="kpi-icon">🧾</span>
+              </div>
+              <div id="metric-today-expenses" class="kpi-value">₹0.00</div>
+              <div class="kpi-subtext">Operating overheads</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-header">
+                <span class="kpi-label" data-i18n="estProfit">Estimated Gross Profit</span>
+                <span class="kpi-icon">📈</span>
+              </div>
+              <div id="metric-est-profit" class="kpi-value" style="color: #1B612C;">₹0.00</div>
+              <div class="kpi-subtext">Revenue minus COGS & Expenses</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-header">
+                <span class="kpi-label" data-i18n="outstandingKhata">Outstanding Udhar</span>
+                <span class="kpi-icon">🤝</span>
+              </div>
+              <div id="metric-outstanding-udhar" class="kpi-value" style="color: #962828;">₹0.00</div>
+              <div class="kpi-subtext">Credit balance due from customers</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-header">
+                <span class="kpi-label" data-i18n="totalProducts">Total Products</span>
+                <span class="kpi-icon">📦</span>
+              </div>
+              <div id="metric-total-products" class="kpi-value">0</div>
+              <div class="kpi-subtext"><span id="metric-low-stock" style="color: #962828; font-weight: 700;">0</span> items low in stock</div>
+            </div>
+          </div>
+
+          <!-- Charts and Top Sellers -->
+          <div class="dashboard-columns">
+            <div class="chart-card">
+              <div class="card-title-bar">
+                <h3 data-i18n="weeklyTrend">7-Day Sales & Expense Trend</h3>
+                <span class="badge badge-sage">Daily Breakdown</span>
+              </div>
+              <div style="height: 280px; position: relative;">
+                <canvas id="weeklySalesChart"></canvas>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="card-title-bar">
+                <h3 data-i18n="topSelling">Fast Moving Products</h3>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Qty Sold</th>
+                      <th>Revenue</th>
+                      <th>Orders</th>
+                    </tr>
+                  </thead>
+                  <tbody id="top-selling-tbody">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- -------------------------------------------------------------
+             TAB 2: POS BILLING SCREEN
+             ------------------------------------------------------------- -->
+        <div id="tab-pos" class="tab-content" style="display: none;">
+          <div class="pos-layout">
+            <!-- Product Catalog (Left) -->
+            <div class="pos-catalog">
+              <div class="pos-search-bar">
+                <input type="text" id="pos-search-input" class="search-input" placeholder="Search item by name or scan barcode..." data-i18n-placeholder="searchPlaceholder">
+                <button class="btn btn-secondary btn-sm" onclick="App.openModal('add-product-modal')">+ Product</button>
+              </div>
+              <div id="pos-product-grid" class="product-grid">
+                <!-- Dynamically populated product cards -->
+              </div>
+            </div>
+
+            <!-- Cart & Checkout (Right) -->
+            <div class="pos-cart">
+              <div class="cart-header">
+                <h3 style="font-size: 1.1rem;">Current Bill</h3>
+                <button class="btn btn-secondary btn-sm" onclick="App.clearCart()" style="color: var(--status-danger-text);">Clear</button>
+              </div>
+
+              <!-- Customer Selection -->
+              <div style="padding: 12px var(--space-md); border-bottom: 1px solid var(--color-surface-subtle); background: var(--color-surface-ivory);">
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 4px;">Customer / Khata Account</label>
+                <select id="pos-customer-select" class="lang-select" style="width: 100%; border-radius: var(--radius-sm); padding: 8px 12px;">
+                  <option value="">Walk-in Cash Customer</option>
+                </select>
+              </div>
+
+              <!-- Cart Items -->
+              <div id="cart-items-container" class="cart-items">
+                <!-- Dynamically populated cart items -->
+              </div>
+
+              <!-- Cart Summary & Actions -->
+              <div class="cart-totals">
+                <div class="total-line">
+                  <span data-i18n="cartTotal">Subtotal</span>
+                  <span id="pos-subtotal" style="font-weight: 600;">₹0.00</span>
+                </div>
+                <div class="total-line">
+                  <span data-i18n="discount">Discount (₹)</span>
+                  <input type="number" id="pos-discount-input" value="0" min="0" step="1" oninput="App.renderCart()" style="width: 80px; text-align: right; padding: 4px; border: 1px solid var(--color-surface-subtle); border-radius: 4px;">
+                </div>
+                <div class="total-line grand">
+                  <span data-i18n="grandTotal">Grand Total</span>
+                  <span id="pos-grand-total">₹0.00</span>
+                </div>
+
+                <!-- Payment Method -->
+                <div style="margin: var(--space-md) 0 var(--space-sm);">
+                  <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 4px;" data-i18n="paymentMethod">Payment Method</label>
+                  <select id="pos-payment-method" class="lang-select" style="width: 100%; border-radius: var(--radius-sm); padding: 8px 12px;">
+                    <option value="CASH">💵 Cash</option>
+                    <option value="UPI">📱 UPI (GPay / PhonePe / Paytm)</option>
+                    <option value="CARD">💳 Card</option>
+                    <option value="UDHAR">📖 Udhar (Khata Credit)</option>
+                  </select>
+                </div>
+
+                <button class="btn btn-primary" onclick="App.checkoutBill()" style="width: 100%; padding: 14px; font-size: 1.05rem;" data-i18n="checkout">
+                  Complete Bill & Print ➔
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- -------------------------------------------------------------
+             TAB 3: INVENTORY MANAGEMENT
+             ------------------------------------------------------------- -->
+        <div id="tab-inventory" class="tab-content" style="display: none;">
+          <div class="table-card">
+            <div class="card-title-bar">
+              <div style="display: flex; gap: var(--space-sm); align-items: center;">
+                <input type="text" id="inv-search-input" class="search-input" placeholder="Search by name, Tamil name, or barcode..." style="width: 320px;">
+                <button class="btn btn-secondary btn-sm" onclick="App.loadInventory({ low_stock_only: true })">⚠️ Low Stock Alerts</button>
+                <button class="btn btn-secondary btn-sm" onclick="App.loadInventory()">All Products</button>
+              </div>
+              <button class="btn btn-primary" onclick="App.openModal('add-product-modal')" data-i18n="addProduct">+ Add Product</button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="productName">Product Name</th>
+                    <th data-i18n="category">Category</th>
+                    <th data-i18n="barcode">Barcode</th>
+                    <th data-i18n="costPrice">Cost Price</th>
+                    <th data-i18n="sellingPrice">Selling Price</th>
+                    <th data-i18n="stock">Stock</th>
+                    <th data-i18n="actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="inventory-table-body">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- -------------------------------------------------------------
+             TAB 4: SALES HISTORY
+             ------------------------------------------------------------- -->
+        <div id="tab-sales" class="tab-content" style="display: none;">
+          <div class="table-card">
+            <div class="card-title-bar">
+              <h3 data-i18n="navSales">Invoices & Sales History</h3>
+              <button class="btn btn-secondary btn-sm" onclick="App.loadSalesHistory()">🔄 Refresh</button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Invoice No</th>
+                    <th>Date & Time</th>
+                    <th>Customer</th>
+                    <th>Total Amount</th>
+                    <th>Payment Method</th>
+                    <th>Receipt</th>
+                  </tr>
+                </thead>
+                <tbody id="sales-history-tbody">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- -------------------------------------------------------------
+             TAB 5: EXPENSES MANAGEMENT
+             ------------------------------------------------------------- -->
+        <div id="tab-expenses" class="tab-content" style="display: none;">
+          <div class="table-card">
+            <div class="card-title-bar">
+              <h3 data-i18n="navExpenses">Shop Operating Expenses</h3>
+              <button class="btn btn-primary" onclick="App.openModal('add-expense-modal')" data-i18n="addExpense">+ Record Expense</button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Title / Note</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="expenses-table-body">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- -------------------------------------------------------------
+             TAB 6: CUSTOMERS & KHATA (UDHAR)
+             ------------------------------------------------------------- -->
+        <div id="tab-khata" class="tab-content" style="display: none;">
+          <div class="table-card">
+            <div class="card-title-bar">
+              <h3 data-i18n="navKhata">Customer Khata Ledger (Udhar)</h3>
+              <button class="btn btn-primary" onclick="App.openModal('add-customer-modal')" data-i18n="addCustomer">+ New Customer</button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Customer Name</th>
+                    <th>Phone</th>
+                    <th>Credit Limit</th>
+                    <th>Current Balance (Udhar)</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="customers-table-body">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       FLOATING VOICE MIC BUTTON
+       ===================================================================== -->
+  <button id="floating-mic-btn" class="floating-mic-btn" onclick="VoiceAssistant.startListening()" aria-label="Open Voice Assistant">
+    🎙️
+  </button>
+
+  <!-- =====================================================================
+       MODALS
+       ===================================================================== -->
+  <!-- 1. Voice Assistant Interactive Modal -->
+  <div id="voice-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 500px;">
+      <div class="modal-header">
+        <div class="voice-status-title" data-i18n="navVoice">KadaiMate Voice AI</div>
+        <button class="modal-close-btn" onclick="VoiceAssistant.closeVoiceModal()">✕</button>
+      </div>
+      <div class="modal-body voice-modal-content">
+        <div class="voice-lang-switcher-row">
+          <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">Language:</span>
+          <select id="voice-modal-lang-select" class="voice-lang-select" onchange="VoiceAssistant.changeLanguageFromModal(this.value)">
+            <option value="en">English (India)</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="ml">മലയാളം (Malayalam)</option>
+            <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          </select>
+        </div>
+        
+        <!-- Animated Waveform -->
+        <div id="audio-waveform" class="waveform-container">
+          <div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+        </div>
+
+        <button id="modal-mic-btn" class="floating-mic-btn" onclick="VoiceAssistant.toggleListening()" style="position: static; margin: 0 auto var(--space-md); width: 80px; height: 80px; font-size: 2.2rem;">
+          🎙️
+        </button>
+
+        <div id="voice-status-text" style="font-weight: 600; margin-bottom: var(--space-md);" data-i18n="voiceListening">
+          Listening to your voice...
+        </div>
+
+        <!-- Transcript Card -->
+        <div id="voice-transcript" class="transcript-card">
+          <span class="transcript-placeholder" data-i18n="voiceHelp">Speak in Tamil, Hindi, English, Telugu, Malayalam, or Kannada</span>
+        </div>
+
+        <!-- AI Reply Box -->
+        <div id="voice-ai-reply" class="ai-reply-card" style="display: none;">
+          <div class="ai-reply-header">Assistant Response</div>
+          <div id="voice-reply-text"></div>
+        </div>
+
+        <!-- Manual Text Command Fallback -->
+        <form onsubmit="event.preventDefault(); VoiceAssistant.submitVoiceCommand(document.getElementById('voice-manual-input').value); document.getElementById('voice-manual-input').value='';">
+          <div class="voice-manual-fallback">
+            <input type="text" id="voice-manual-input" class="fallback-input" placeholder="Or type a command here...">
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Invoice Receipt Print Modal -->
+  <div id="invoice-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">Receipt / Invoice</h3>
+        <button class="modal-close-btn" onclick="App.closeModal('invoice-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="invoice-printable-area">
+        <div style="text-align: center; margin-bottom: var(--space-lg); border-bottom: 1px dashed var(--color-surface-subtle); padding-bottom: var(--space-md);">
+          <h2 style="font-size: 1.4rem;">Murugan Kirana Store</h2>
+          <p style="font-size: 0.85rem;">GSTIN: 33AAAAA0000A1Z5 • Phone: 9876543210</p>
+          <div style="font-size: 0.85rem; margin-top: 4px;">
+            Invoice: <strong id="inv-print-no"></strong> | <span id="inv-print-date"></span>
+          </div>
+          <div style="font-size: 0.85rem;">Customer: <strong id="inv-print-customer"></strong></div>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-bottom: var(--space-md);">
+          <thead>
+            <tr style="border-bottom: 1px solid var(--color-surface-subtle); text-align: left;">
+              <th>Item</th>
+              <th>Qty</th>
+              <th>Price</th>
+              <th style="text-align: right;">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="inv-print-tbody">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+
+        <div style="border-top: 1px dashed var(--color-surface-subtle); padding-top: var(--space-sm); font-size: 0.95rem;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <span>Subtotal:</span>
+            <span id="inv-print-subtotal">₹0.00</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <span>Discount:</span>
+            <span id="inv-print-discount">₹0.00</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 1.25rem; color: var(--color-primary-dark); margin-top: 8px;">
+            <span>Grand Total:</span>
+            <span id="inv-print-total">₹0.00</span>
+          </div>
+          <div style="margin-top: 8px; font-size: 0.85rem; color: var(--text-muted);">
+            Payment Method: <span id="inv-print-method" class="badge badge-sage"></span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="App.closeModal('invoice-modal')" data-i18n="close">Close</button>
+        <button class="btn btn-primary" onclick="window.print()">🖨️ Print Receipt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Add Product Modal -->
+  <div id="add-product-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="addProduct">Add New Product</h3>
+        <button class="modal-close-btn" onclick="App.closeModal('add-product-modal')">✕</button>
+      </div>
+      <form onsubmit="App.handleAddProduct(event)">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Product Name (English) *</label>
+            <input type="text" name="name" required class="search-input" placeholder="e.g. Ponni Boiled Rice" style="width: 100%;">
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Regional / Vernacular Name (Optional)</label>
+            <input type="text" name="name_secondary" class="search-input" placeholder="e.g. பொன்னி புழுங்கல் அரிசி" style="width: 100%;">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div>
+              <label style="font-size: 0.85rem; font-weight: 600;">Category</label>
+              <input type="text" name="category" value="Groceries" class="search-input" style="width: 100%;">
+            </div>
+            <div>
+              <label style="font-size: 0.85rem; font-weight: 600;">Unit</label>
+              <select name="unit" class="lang-select" style="width: 100%; border-radius: var(--radius-sm); padding: 9px 12px;">
+                <option value="kg">kg (Kilogram)</option>
+                <option value="gm">gm (Gram)</option>
+                <option value="ltr">ltr (Litre)</option>
+                <option value="pcs">pcs (Pieces)</option>
+                <option value="packet">packet</option>
+              </select>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div>
+              <label style="font-size: 0.85rem; font-weight: 600;">Cost Price (₹)</label>
+              <input type="number" name="cost_price" step="0.5" value="0.00" class="search-input" style="width: 100%;">
+            </div>
+            <div>
+              <label style="font-size: 0.85rem; font-weight: 600;">Selling Price (₹) *</label>
+              <input type="number" name="selling_price" step="0.5" required class="search-input" style="width: 100%;">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div>
+              <label style="font-size: 0.85rem; font-weight: 600;">Initial Stock</label>
+              <input type="number" name="current_stock" step="0.1" value="10.0" class="search-input" style="width: 100%;">
+            </div>
+            <div>
+              <label style="font-size: 0.85rem; font-weight: 600;">Low Stock Alert Level</label>
+              <input type="number" name="min_stock_level" step="0.1" value="5.0" class="search-input" style="width: 100%;">
+            </div>
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Barcode / SKU (Optional)</label>
+            <input type="text" name="barcode" class="search-input" placeholder="Scan or enter barcode" style="width: 100%;">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('add-product-modal')" data-i18n="cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" data-i18n="save">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Adjust Stock Modal -->
+  <div id="adjust-stock-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">Adjust Stock Level</h3>
+        <button class="modal-close-btn" onclick="App.closeModal('adjust-stock-modal')">✕</button>
+      </div>
+      <form onsubmit="App.handleAdjustStock(event)">
+        <input type="hidden" id="adjust-prod-id" name="prod_id">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <div>Product: <strong id="adjust-prod-name"></strong></div>
+            <div>Current Stock: <span id="adjust-prod-curr" class="badge badge-sage"></span></div>
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Stock Change Quantity (+ or -)</label>
+            <input type="number" name="qty_change" step="0.1" required class="search-input" placeholder="+10 for purchase, -2 for damage" style="width: 100%;">
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Adjustment Reason</label>
+            <select name="change_type" class="lang-select" style="width: 100%; border-radius: var(--radius-sm); padding: 9px 12px;">
+              <option value="PURCHASE">Stock Purchase (Stock In)</option>
+              <option value="ADJUSTMENT">Physical Audit Correction</option>
+              <option value="RETURN">Customer Return</option>
+              <option value="DAMAGE">Damaged / Expired Goods</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Notes</label>
+            <input type="text" name="notes" class="search-input" placeholder="Optional notes" style="width: 100%;">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('adjust-stock-modal')" data-i18n="cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" data-i18n="save">Apply Adjustment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Add Expense Modal -->
+  <div id="add-expense-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="addExpense">Record Shop Expense</h3>
+        <button class="modal-close-btn" onclick="App.closeModal('add-expense-modal')">✕</button>
+      </div>
+      <form onsubmit="App.handleAddExpense(event)">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Expense Title *</label>
+            <input type="text" name="title" required class="search-input" placeholder="e.g. Shop Electricity Bill" style="width: 100%;">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div>
+              <label style="font-size: 0.85rem; font-weight: 600;">Category</label>
+              <select name="category" class="lang-select" style="width: 100%; border-radius: var(--radius-sm); padding: 9px 12px;">
+                <option value="Rent">Shop Rent</option>
+                <option value="Electricity">Electricity</option>
+                <option value="Supplier">Supplier / Distributor</option>
+                <option value="Transport">Transport / Delivery</option>
+                <option value="Salary">Staff Salary</option>
+                <option value="Maintenance">Maintenance & Repairs</option>
+                <option value="Misc">Miscellaneous</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 0.85rem; font-weight: 600;">Amount (₹) *</label>
+              <input type="number" name="amount" step="0.5" required class="search-input" style="width: 100%;">
+            </div>
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Payment Method</label>
+            <select name="payment_method" class="lang-select" style="width: 100%; border-radius: var(--radius-sm); padding: 9px 12px;">
+              <option value="CASH">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="BANK_TRANSFER">Bank Transfer</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Notes (Optional)</label>
+            <input type="text" name="notes" class="search-input" style="width: 100%;">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('add-expense-modal')" data-i18n="cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" data-i18n="save">Record Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. Add Customer Modal -->
+  <div id="add-customer-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="addCustomer">Register Khata Customer</h3>
+        <button class="modal-close-btn" onclick="App.closeModal('add-customer-modal')">✕</button>
+      </div>
+      <form onsubmit="App.handleAddCustomer(event)">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Customer Name *</label>
+            <input type="text" name="name" required class="search-input" placeholder="e.g. K. Senthil Kumar" style="width: 100%;">
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Phone Number</label>
+            <input type="tel" name="phone" class="search-input" placeholder="10-digit mobile number" style="width: 100%;">
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Credit Limit (₹)</label>
+            <input type="number" name="credit_limit" value="5000" class="search-input" style="width: 100%;">
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Address / Notes</label>
+            <textarea name="address" class="search-input" style="width: 100%; height: 60px;"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('add-customer-modal')" data-i18n="cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" data-i18n="save">Save Customer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. Record Khata Transaction / Payment Modal -->
+  <div id="collect-payment-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">Record Khata Payment / Udhar</h3>
+        <button class="modal-close-btn" onclick="App.closeModal('collect-payment-modal')">✕</button>
+      </div>
+      <form onsubmit="App.handleRecordKhataTx(event)">
+        <input type="hidden" id="khata-pay-cust-id" name="cust_id">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+          <div>Customer: <strong id="khata-pay-cust-name"></strong></div>
+          <div>Current Balance Due: <span id="khata-pay-cust-bal" class="badge badge-warning"></span></div>
+          
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Transaction Type</label>
+            <select name="tx_type" class="lang-select" style="width: 100%; border-radius: var(--radius-sm); padding: 9px 12px;">
+              <option value="PAYMENT">💵 Customer Payment (Reduces Balance)</option>
+              <option value="CREDIT">📖 Add Credit / Udhar (Increases Balance)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Amount (₹) *</label>
+            <input type="number" name="amount" step="1" required class="search-input" style="width: 100%;">
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Payment Mode</label>
+            <select name="payment_mode" class="lang-select" style="width: 100%; border-radius: var(--radius-sm); padding: 9px 12px;">
+              <option value="CASH">Cash</option>
+              <option value="UPI">UPI (GPay / PhonePe)</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 0.85rem; font-weight: 600;">Description</label>
+            <input type="text" name="description" class="search-input" placeholder="e.g. Repaid partial bill" style="width: 100%;">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('collect-payment-modal')" data-i18n="cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" data-i18n="save">Record Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8. Customer Chronological Ledger Modal -->
+  <div id="ledger-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="modal-header">
+        <h3 id="ledger-modal-title" class="modal-title">Customer Ledger</h3>
+        <button class="modal-close-btn" onclick="App.closeModal('ledger-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Amount</th>
+                <th>Description</th>
+                <th>Balance After</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="App.closeModal('ledger-modal')" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- KadaiMate Scripts -->
+  <script src="/static/js/i18n.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/voice.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
