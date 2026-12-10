@@ -28,6 +28,19 @@
   box-shadow: 0 12px 32px rgba(20, 37, 31, 0.45);
 }
 
+@media (max-width: 900px) {
+  .floating-mic-btn {
+    bottom: 76px;
+    right: 16px;
+    width: 58px;
+    height: 58px;
+    font-size: 1.6rem;
+  }
+  .voice-modal-content {
+    padding: var(--space-lg) var(--space-md);
+  }
+}
+
 /* Pulsing rings when listening */
 .floating-mic-btn.listening {
   background: #A93226;
@@ -130,6 +143,19 @@
 @keyframes speakWave {
   from { height: 12px; background: #D9A86C; }
   to { height: 38px; background: #1A3B2B; }
+}
+
+/* Processing AI state animation */
+.processing .waveform-bar {
+  animation: processPulse 0.9s infinite ease-in-out;
+}
+
+.processing .waveform-bar:nth-child(odd) { animation-delay: 0.1s; }
+.processing .waveform-bar:nth-child(even) { animation-delay: 0.25s; }
+
+@keyframes processPulse {
+  0%, 100% { height: 12px; opacity: 0.5; background: var(--color-accent-sage-dark); }
+  50% { height: 26px; opacity: 1; background: var(--color-accent-gold); }
 }
 
 /* Live Transcript Box */

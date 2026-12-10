@@ -22,14 +22,14 @@ def generate_invoice_number() -> str:
     return f"KM-{today_str}-{random_suffix}"
 
 
-def create_sale(sale_data: SaleCreate) -> Dict[str, Any]:
+def create_sale(user_id: int, sale_data: SaleCreate) -> Dict[str, Any]:
     """
-    Executes a complete sale atomically inside a database transaction:
-    1. Validates and deducts stock from products table.
-    2. Inserts stock_movement entries (type SALE).
+    Executes a complete sale atomically inside a database transaction for the authenticated user:
+    1. Validates ownership and deducts stock from products table.
+    2. Inserts stock_movement entries (type SALE) with user_id.
     3. Calculates line subtotals and verifies totals.
-    4. Inserts into sales and sale_items tables.
-    5. If payment_method is UDHAR, increments customer balance and adds customer_transactions ledger entry.
+    4. Inserts into sales and sale_items tables with user_id.
+    5. If payment_method is UDHAR, validates customer ownership, increments balance, and adds customer_transactions ledger entry.
     """
     if not sale_data.items:
         raise HTTPException(
@@ -54,11 +54,11 @@ def create_sale(sale_data: SaleCreate) -> Dict[str, Any]:
                 product_name = item.product_name.strip()
                 unit = item.unit.strip() or "pcs"
 
-                # Check and deduct stock if linked to an existing product
+                # Check and deduct stock if linked to an existing product owned by user_id
                 if product_id:
                     cursor.execute(
-                        "SELECT id, name, unit, current_stock FROM products WHERE id = %s FOR UPDATE;",
-                        (product_id,)
+                        "SELECT id, name, unit, current_stock FROM products WHERE id = %s AND user_id = %s FOR UPDATE;",
+                        (product_id, user_id)
                     )
                     prod = cursor.fetchone()
                     if not prod:
@@ -72,18 +72,18 @@ def create_sale(sale_data: SaleCreate) -> Dict[str, Any]:
 
                     # Deduct stock
                     cursor.execute(
-                        "UPDATE products SET current_stock = %s WHERE id = %s;",
-                        (float(new_stock), product_id)
+                        "UPDATE products SET current_stock = %s WHERE id = %s AND user_id = %s;",
+                        (float(new_stock), product_id, user_id)
                     )
 
                     # Log stock movement
                     cursor.execute(
                         """
                         INSERT INTO stock_movements (
-                            product_id, change_type, quantity_change, quantity_after, notes
-                        ) VALUES (%s, 'SALE', %s, %s, 'POS checkout sale');
+                            user_id, product_id, change_type, quantity_change, quantity_after, notes
+                        ) VALUES (%s, %s, 'SALE', %s, %s, 'POS checkout sale');
                         """,
-                        (product_id, float(-qty), float(new_stock))
+                        (user_id, product_id, float(-qty), float(new_stock))
                     )
 
                 processed_items.append({
@@ -115,8 +115,8 @@ def create_sale(sale_data: SaleCreate) -> Dict[str, Any]:
 
             if customer_id:
                 cursor.execute(
-                    "SELECT id, name, current_balance, credit_limit FROM customers WHERE id = %s FOR UPDATE;",
-                    (customer_id,)
+                    "SELECT id, name, current_balance, credit_limit FROM customers WHERE id = %s AND user_id = %s FOR UPDATE;",
+                    (customer_id, user_id)
                 )
                 cust = cursor.fetchone()
                 if not cust:
@@ -134,11 +134,12 @@ def create_sale(sale_data: SaleCreate) -> Dict[str, Any]:
             cursor.execute(
                 """
                 INSERT INTO sales (
-                    invoice_no, customer_id, customer_name, subtotal, discount, tax,
+                    user_id, invoice_no, customer_id, customer_name, subtotal, discount, tax,
                     total_amount, payment_method, payment_status, notes
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
                 """,
                 (
+                    user_id,
                     invoice_no,
                     customer_id,
                     customer_name,
@@ -158,10 +159,11 @@ def create_sale(sale_data: SaleCreate) -> Dict[str, Any]:
                 cursor.execute(
                     """
                     INSERT INTO sale_items (
-                        sale_id, product_id, product_name, quantity, unit, unit_price, subtotal
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s);
+                        user_id, sale_id, product_id, product_name, quantity, unit, unit_price, subtotal
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
                     """,
                     (
+                        user_id,
                         sale_id,
                         item["product_id"],
                         item["product_name"],
@@ -176,16 +178,17 @@ def create_sale(sale_data: SaleCreate) -> Dict[str, Any]:
             if sale_data.payment_method == "UDHAR" and customer_id:
                 new_balance = Decimal(str(cust["current_balance"])) + total_amount
                 cursor.execute(
-                    "UPDATE customers SET current_balance = %s WHERE id = %s;",
-                    (float(new_balance), customer_id)
+                    "UPDATE customers SET current_balance = %s WHERE id = %s AND user_id = %s;",
+                    (float(new_balance), customer_id, user_id)
                 )
                 cursor.execute(
                     """
                     INSERT INTO customer_transactions (
-                        customer_id, sale_id, type, amount, payment_mode, description, balance_after
-                    ) VALUES (%s, %s, 'CREDIT', %s, 'UDHAR', %s, %s);
+                        user_id, customer_id, sale_id, type, amount, payment_mode, description, balance_after
+                    ) VALUES (%s, %s, %s, 'CREDIT', %s, 'UDHAR', %s, %s);
                     """,
                     (
+                        user_id,
                         customer_id,
                         sale_id,
                         float(total_amount),
@@ -202,10 +205,11 @@ def create_sale(sale_data: SaleCreate) -> Dict[str, Any]:
         finally:
             cursor.close()
 
-    return get_sale_by_id(sale_id)
+    return get_sale_by_id(user_id, sale_id)
 
 
 def get_sales(
+    user_id: int,
     start_date: Optional[datetime.date] = None,
     end_date: Optional[datetime.date] = None,
     payment_method: Optional[str] = None,
@@ -214,16 +218,17 @@ def get_sales(
     offset: int = 0
 ) -> List[Dict[str, Any]]:
     """
-    Retrieves sales with filtering by date range, payment method, invoice or customer search.
+    Retrieves sales belonging to the authenticated user with filtering by date range,
+    payment method, invoice or customer search.
     """
     query = """
     SELECT 
         id, invoice_no, customer_id, customer_name, subtotal, discount, tax,
         total_amount, payment_method, payment_status, notes, created_at
     FROM sales
-    WHERE 1=1
+    WHERE user_id = %s
     """
-    params = []
+    params = [user_id]
 
     if start_date:
         query += " AND DATE(created_at) >= %s"
@@ -250,9 +255,9 @@ def get_sales(
         return cursor.fetchall()
 
 
-def get_sale_by_id(sale_id: int) -> Dict[str, Any]:
+def get_sale_by_id(user_id: int, sale_id: int) -> Dict[str, Any]:
     """
-    Retrieves a single sale by ID, including its complete line items.
+    Retrieves a single sale by ID for the authenticated user, including its complete line items.
     """
     with get_db_cursor(dictionary=True) as cursor:
         cursor.execute(
@@ -261,9 +266,9 @@ def get_sale_by_id(sale_id: int) -> Dict[str, Any]:
                 id, invoice_no, customer_id, customer_name, subtotal, discount, tax,
                 total_amount, payment_method, payment_status, notes, created_at
             FROM sales
-            WHERE id = %s;
+            WHERE id = %s AND user_id = %s;
             """,
-            (sale_id,)
+            (sale_id, user_id)
         )
         sale = cursor.fetchone()
         if not sale:
@@ -276,10 +281,10 @@ def get_sale_by_id(sale_id: int) -> Dict[str, Any]:
             """
             SELECT id, sale_id, product_id, product_name, quantity, unit, unit_price, subtotal
             FROM sale_items
-            WHERE sale_id = %s
+            WHERE sale_id = %s AND user_id = %s
             ORDER BY id ASC;
             """,
-            (sale_id,)
+            (sale_id, user_id)
         )
         sale["items"] = cursor.fetchall()
         return sale

@@ -13,17 +13,11 @@ const API = {
       ...(options.headers || {})
     };
 
-    const token = localStorage.getItem('km_token');
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-
     try {
-      const response = await fetch(url, { ...options, headers });
+      const response = await fetch(url, { ...options, headers, credentials: 'include' });
       if (!response.ok) {
-        if (response.status === 401 && !endpoint.includes('/api/auth/login')) {
-          // Token expired or invalid: purge stale credentials
-          localStorage.removeItem('km_token');
+        if (response.status === 401 && !endpoint.includes('/api/auth/login') && !endpoint.includes('/api/auth/logout')) {
+          // Session expired or revoked: clear cached display profile
           localStorage.removeItem('km_user');
           if (typeof App !== 'undefined') {
             App.currentUser = null;
@@ -35,11 +29,15 @@ const API = {
           }
         }
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || `Server error: ${response.status}`);
+        const err = new Error(errorData.detail || `Server error: ${response.status}`);
+        err.status = response.status;
+        throw err;
       }
       return await response.json();
     } catch (err) {
-      console.error(`API Error [${endpoint}]:`, err);
+      if (!(err && err.status === 401 && endpoint.includes('/api/auth/me'))) {
+        console.error(`API Error [${endpoint}]:`, err);
+      }
       throw err;
     }
   },
@@ -84,6 +82,10 @@ const API = {
 
   getProfile() {
     return this.request('/api/auth/me');
+  },
+
+  logout() {
+    return this.request('/api/auth/logout', { method: 'POST' });
   },
 
   // Inventory

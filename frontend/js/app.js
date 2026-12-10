@@ -14,13 +14,15 @@ const App = {
   customers: [],
   weeklyChart: null,
 
-  init() {
+  async init() {
     I18N.applyTranslations();
     this.setupEventListeners();
     VoiceAssistant.init();
 
-    // Check stored user session & verify validity with backend
-    const token = localStorage.getItem('km_token');
+    // Never store sensitive tokens in plaintext localStorage; purge any legacy key
+    localStorage.removeItem('km_token');
+
+    // Restore authenticated session securely from HttpOnly persistent cookie
     const storedUser = localStorage.getItem('km_user');
     if (storedUser) {
       try {
@@ -30,23 +32,16 @@ const App = {
       }
     }
 
-    if (token) {
-      // Validate session with backend to ensure freshest credentials
-      API.getProfile().then(user => {
-        this.currentUser = user;
-        localStorage.setItem('km_user', JSON.stringify(user));
-        this.updateUserBadge();
-      }).catch(err => {
-        console.warn('Stored session invalid or expired:', err);
-        localStorage.removeItem('km_token');
+    try {
+      const user = await API.getProfile();
+      this.currentUser = user;
+      localStorage.setItem('km_user', JSON.stringify(user));
+    } catch (err) {
+      const errMsg = String(err && err.message ? err.message : '').toLowerCase();
+      if (errMsg.includes('401') || errMsg.includes('unauthorized') || errMsg.includes('token') || errMsg.includes('session')) {
         localStorage.removeItem('km_user');
         this.currentUser = null;
-        this.updateUserBadge();
-        if (window.location.hash.includes('dashboard')) {
-          this.switchView('auth');
-          this.showAuthAlert('Session expired. Please sign in again.', 'error');
-        }
-      });
+      }
     }
 
     // Check if user has an ongoing session or wants dashboard directly
@@ -57,7 +52,11 @@ const App = {
       const token = params.get('token');
       this.showResetPasswordForm(token || '');
     } else if (hash === 'auth') {
-      this.switchView('auth');
+      if (this.isAuthenticated()) {
+        this.switchView('dashboard');
+      } else {
+        this.switchView('auth');
+      }
     } else if (hash === 'dashboard' || hash.startsWith('dashboard/')) {
       if (this.isAuthenticated()) {
         this.switchView('dashboard');
@@ -84,10 +83,33 @@ const App = {
 
     this.checkBackendHealth();
     this.updateUserBadge();
+    this.setupScrollReveals();
+  },
+
+  setupScrollReveals() {
+    const targets = document.querySelectorAll('.feature-card, .lang-card, .section-header');
+    if (!targets.length) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+      targets.forEach(el => el.classList.add('revealed'));
+      return;
+    }
+    const observer = new IntersectionObserver((entries, obs) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('revealed');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    targets.forEach((el, idx) => {
+      el.classList.add('reveal-on-scroll');
+      el.style.transitionDelay = `${(idx % 4) * 55}ms`;
+      observer.observe(el);
+    });
   },
 
   isAuthenticated() {
-    return Boolean(localStorage.getItem('km_token'));
+    return Boolean(this.currentUser);
   },
 
   async checkBackendHealth() {
@@ -161,6 +183,33 @@ const App = {
         this.loadInventory({ search: e.target.value });
       });
     }
+
+    // Keyboard accessibility: Escape closes open modals or mobile navigation drawer
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        this.closeMobileSidebar();
+        document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+      }
+    });
+  },
+
+  toggleMobileSidebar() {
+    const sidebar = document.getElementById('dashboard-sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const btn = document.getElementById('mobile-menu-btn');
+    if (!sidebar) return;
+    const isOpen = sidebar.classList.toggle('open');
+    if (backdrop) backdrop.classList.toggle('active', isOpen);
+    if (btn) btn.setAttribute('aria-expanded', String(isOpen));
+  },
+
+  closeMobileSidebar() {
+    const sidebar = document.getElementById('dashboard-sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const btn = document.getElementById('mobile-menu-btn');
+    if (sidebar) sidebar.classList.remove('open');
+    if (backdrop) backdrop.classList.remove('active');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
   },
 
   switchView(viewName) {
@@ -179,6 +228,8 @@ const App = {
       if (authEl) authEl.style.display = 'none';
       if (dashboardEl) {
         dashboardEl.style.display = 'flex';
+        dashboardEl.classList.remove('fade-in');
+        void dashboardEl.offsetWidth;
         dashboardEl.classList.add('fade-in');
       }
       window.location.hash = 'dashboard/' + this.currentDashboardTab;
@@ -189,6 +240,8 @@ const App = {
       if (dashboardEl) dashboardEl.style.display = 'none';
       if (authEl) {
         authEl.style.display = 'flex';
+        authEl.classList.remove('fade-in');
+        void authEl.offsetWidth;
         authEl.classList.add('fade-in');
       }
       window.location.hash = 'auth';
@@ -352,6 +405,64 @@ const App = {
     }
   },
 
+  async handleLogin(e) {
+    if (e) e.preventDefault();
+    this.clearAuthAlert();
+
+    const usernameInput = document.getElementById('login-username');
+    const passwordInput = document.getElementById('login-password');
+    const submitBtn = document.getElementById('login-submit-btn');
+
+    const username = usernameInput ? usernameInput.value.trim() : '';
+    const password = passwordInput ? passwordInput.value : '';
+
+    if (!username) {
+      this.showAuthAlert('Please enter your email, username, or registered mobile number.', 'error');
+      if (usernameInput) usernameInput.focus();
+      return;
+    }
+
+    if (!password) {
+      this.showAuthAlert('Please enter your password.', 'error');
+      if (passwordInput) passwordInput.focus();
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner" style="display:inline-block; width:16px; height:16px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:middle; margin-right:8px;"></span> Signing In...';
+    }
+
+    try {
+      const res = await API.login(username, password);
+      this.clearDashboardState();
+      localStorage.removeItem('km_token');
+      localStorage.setItem('km_user', JSON.stringify(res.user));
+      this.currentUser = res.user;
+
+      if (res.user.preferred_language) {
+        I18N.setLanguage(res.user.preferred_language);
+        const globalSelect = document.getElementById('global-lang-select');
+        if (globalSelect) globalSelect.value = res.user.preferred_language;
+      }
+
+      this.clearAuthAlert();
+      this.updateUserBadge();
+
+      this.showToast(`Welcome back, ${res.user.owner_name || res.user.username}!`);
+      this.switchView('dashboard');
+    } catch (err) {
+      const errMsg = err.message || 'Incorrect login credentials. Please check and try again.';
+      this.showAuthAlert(errMsg, 'error');
+      this.showToast('Sign in failed: ' + errMsg);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign In to Dashboard ➔';
+      }
+    }
+  },
+
   async handleRegister(e) {
     if (e) e.preventDefault();
     this.clearAuthAlert();
@@ -386,12 +497,13 @@ const App = {
 
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Creating Account...';
+      submitBtn.innerHTML = '<span class="spinner" style="display:inline-block; width:16px; height:16px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:middle; margin-right:8px;"></span> Creating Account...';
     }
 
     try {
       const res = await API.register(payload);
-      localStorage.setItem('km_token', res.access_token);
+      this.clearDashboardState();
+      localStorage.removeItem('km_token');
       localStorage.setItem('km_user', JSON.stringify(res.user));
       this.currentUser = res.user;
 
@@ -424,11 +536,62 @@ const App = {
     }
   },
 
-  handleLogout() {
+  clearDashboardState() {
+    this.products = [];
+    this.customers = [];
+    this.cart = [];
+    if (this.weeklyChart) {
+      this.weeklyChart.destroy();
+      this.weeklyChart = null;
+    }
+
+    const currencyIds = ['metric-today-revenue', 'metric-today-expenses', 'metric-est-profit', 'metric-outstanding-udhar'];
+    currencyIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        if (el._animFrame) cancelAnimationFrame(el._animFrame);
+        el.textContent = '₹0.00';
+      }
+    });
+    const countIds = ['metric-today-orders', 'metric-total-products', 'metric-low-stock'];
+    countIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        if (el._animFrame) cancelAnimationFrame(el._animFrame);
+        el.textContent = '0';
+      }
+    });
+
+    const clearIds = [
+      'top-selling-tbody', 'pos-product-grid', 'inventory-table-body',
+      'sales-history-tbody', 'expenses-table-body', 'khata-table-body'
+    ];
+    clearIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = '';
+    });
+
+    const custSelect = document.getElementById('pos-customer-select');
+    if (custSelect) custSelect.innerHTML = '<option value="">Walk-in Customer</option>';
+
+    const voiceReply = document.getElementById('voice-ai-reply');
+    if (voiceReply) voiceReply.style.display = 'none';
+    const voiceTrans = document.getElementById('voice-transcript');
+    if (voiceTrans) voiceTrans.innerHTML = '';
+
+    if (typeof this.renderCart === 'function') this.renderCart();
+  },
+
+  async handleLogout() {
+    try {
+      await API.logout();
+    } catch (e) {
+      console.warn('Logout request notice:', e);
+    }
     localStorage.removeItem('km_token');
     localStorage.removeItem('km_user');
     this.currentUser = null;
-    this.cart = [];
+    this.clearDashboardState();
     this.clearAuthAlert();
 
     const loginPw = document.getElementById('login-password');
@@ -466,10 +629,11 @@ const App = {
 
   switchDashboardTab(tabName) {
     this.currentDashboardTab = tabName;
+    this.closeMobileSidebar();
     window.location.hash = 'dashboard/' + tabName;
 
-    // Update active state in sidebar
-    document.querySelectorAll('.sidebar-nav .nav-item').forEach(el => {
+    // Update active state in sidebar & mobile bottom nav
+    document.querySelectorAll('.sidebar-nav .nav-item, .mobile-bottom-nav .mobile-nav-item').forEach(el => {
       if (el.getAttribute('data-tab') === tabName) {
         el.classList.add('active');
       } else {
@@ -477,9 +641,16 @@ const App = {
       }
     });
 
-    // Update tab visibility
+    // Update tab visibility with smooth entrance
     document.querySelectorAll('.tab-content').forEach(el => {
-      el.style.display = el.id === `tab-${tabName}` ? 'block' : 'none';
+      if (el.id === `tab-${tabName}`) {
+        el.style.display = 'block';
+        el.classList.remove('tab-enter');
+        void el.offsetWidth;
+        el.classList.add('tab-enter');
+      } else {
+        el.style.display = 'none';
+      }
     });
 
     // Update title
@@ -498,6 +669,13 @@ const App = {
       titleEl.textContent = I18N.get(titleKey);
     }
 
+    // Smooth scroll dashboard section to top on tab switch
+    const mainContent = document.querySelector('.main-content');
+    if (mainContent) {
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      mainContent.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+
     // Refresh specific tab data
     if (tabName === 'overview') this.loadOverviewMetrics();
     if (tabName === 'pos') this.loadPOSCatalog();
@@ -510,21 +688,61 @@ const App = {
   refreshAllData() {
     this.loadOverviewMetrics();
     this.loadPOSCatalog();
+    this.loadInventory();
+    this.loadSalesHistory();
+    this.loadExpenses();
+    this.loadCustomers();
   },
 
   // =====================================================================
   // Overview Tab & Charts
   // =====================================================================
+  animateMetricValue(el, targetVal, { prefix = '', decimals = 0 } = {}) {
+    if (!el) return;
+    const endVal = Number(targetVal) || 0;
+    const formatVal = (v) => {
+      const formatted = v.toLocaleString('en-IN', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+      return `${prefix}${formatted}`;
+    };
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || endVal === 0) {
+      el.textContent = formatVal(endVal);
+      return;
+    }
+
+    if (el._animFrame) cancelAnimationFrame(el._animFrame);
+    const startVal = 0;
+    const duration = 420;
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const elapsed = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - elapsed, 3);
+      const current = startVal + (endVal - startVal) * eased;
+      el.textContent = formatVal(decimals === 0 ? Math.round(current) : current);
+      if (elapsed < 1) {
+        el._animFrame = requestAnimationFrame(step);
+      } else {
+        el.textContent = formatVal(endVal);
+        el._animFrame = null;
+      }
+    };
+    el._animFrame = requestAnimationFrame(step);
+  },
+
   async loadOverviewMetrics() {
     try {
       const overview = await API.getAnalyticsOverview();
-      document.getElementById('metric-today-revenue').textContent = `₹${(overview.today_revenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-      document.getElementById('metric-today-orders').textContent = overview.today_orders || 0;
-      document.getElementById('metric-today-expenses').textContent = `₹${(overview.today_expenses || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-      document.getElementById('metric-est-profit').textContent = `₹${(overview.estimated_profit || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-      document.getElementById('metric-total-products').textContent = overview.total_products || 0;
-      document.getElementById('metric-low-stock').textContent = overview.low_stock_count || 0;
-      document.getElementById('metric-outstanding-udhar').textContent = `₹${(overview.total_outstanding_udhar || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      this.animateMetricValue(document.getElementById('metric-today-revenue'), overview.today_revenue || 0, { prefix: '₹', decimals: 2 });
+      this.animateMetricValue(document.getElementById('metric-today-orders'), overview.today_orders || 0, { decimals: 0 });
+      this.animateMetricValue(document.getElementById('metric-today-expenses'), overview.today_expenses || 0, { prefix: '₹', decimals: 2 });
+      this.animateMetricValue(document.getElementById('metric-est-profit'), overview.estimated_profit || 0, { prefix: '₹', decimals: 2 });
+      this.animateMetricValue(document.getElementById('metric-total-products'), overview.total_products || 0, { decimals: 0 });
+      this.animateMetricValue(document.getElementById('metric-low-stock'), overview.low_stock_count || 0, { decimals: 0 });
+      this.animateMetricValue(document.getElementById('metric-outstanding-udhar'), overview.total_outstanding_udhar || 0, { prefix: '₹', decimals: 2 });
 
       this.renderWeeklyTrendChart();
       this.loadTopSellingItems();
@@ -536,18 +754,44 @@ const App = {
   async renderWeeklyTrendChart() {
     try {
       const data = await API.getWeeklyTrend();
-      const ctx = document.getElementById('weeklySalesChart')?.getContext('2d');
-      if (!ctx) return;
+      const canvas = document.getElementById('weeklySalesChart');
+      const container = canvas?.parentElement;
+      if (!canvas || !container) return;
 
       const labels = data.map(d => d.day_name);
       const revenues = data.map(d => d.revenue);
       const expenses = data.map(d => d.expenses);
+      const hasGenuineData = revenues.some(v => v > 0) || expenses.some(v => v > 0);
 
       if (this.weeklyChart) {
         this.weeklyChart.destroy();
+        this.weeklyChart = null;
       }
 
-      // Chart.js render
+      let emptyBox = document.getElementById('weekly-chart-empty');
+      if (!hasGenuineData) {
+        canvas.style.display = 'none';
+        if (!emptyBox) {
+          emptyBox = document.createElement('div');
+          emptyBox.id = 'weekly-chart-empty';
+          emptyBox.className = 'empty-state-box';
+          emptyBox.innerHTML = `
+            <div class="empty-state-icon">📊</div>
+            <div class="empty-state-title">No Sales or Expenses Yet</div>
+            <div class="empty-state-desc">Your 7-day revenue and expense chart will appear automatically once you record your first sale or expense via POS or Voice Assistant.</div>
+          `;
+          container.appendChild(emptyBox);
+        }
+        emptyBox.style.display = 'flex';
+        return;
+      }
+
+      if (emptyBox) emptyBox.style.display = 'none';
+      canvas.style.display = 'block';
+      const ctx = canvas.getContext('2d');
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Chart.js render (genuine data only)
       this.weeklyChart = new Chart(ctx, {
         type: 'bar',
         data: {
@@ -570,6 +814,10 @@ const App = {
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: {
+            duration: reduceMotion ? 0 : 450,
+            easing: 'easeOutQuart'
+          },
           plugins: {
             legend: { position: 'top', labels: { font: { family: "'Plus Jakarta Sans', sans-serif" } } }
           },

@@ -9,6 +9,7 @@ Uses Google Gemini API with robust offline/heuristic fallback.
 import os
 import json
 import re
+from decimal import Decimal
 from typing import Dict, Any, Optional, List, Tuple
 from dotenv import load_dotenv
 from pathlib import Path
@@ -70,6 +71,14 @@ UNIT_WORDS = {
         "ലിറ്റർ", "ലീറ്റർ",
         "ಲೀಟರ್"
     ],
+    "ml": [
+        "ml", "milliliter", "milliliters", "millilitre", "millilitres",
+        "மில்லி", "மில்லிலிட்டர்", "மி.லி",
+        "मिली", "मिलीलीटर", "एमएल",
+        "మిల్లీ", "మిల్లీలీటర్", "ఎంఎల్",
+        "മില്ലി", "മില്ലിലിറ്റർ", "എംഎൽ",
+        "ಮಿಲಿ", "ಮಿಲಿಲೀಟರ್", "ಎಂಎಲ್"
+    ],
     "packet": [
         "packet", "packets", "pkt", "pkts", "pack", "packs",
         "பாக்கெட்", "பாக்கெட்டுகள்", "பேக்கட்",
@@ -79,12 +88,12 @@ UNIT_WORDS = {
         "ಪ್ಯಾಕೆಟ್", "ಪ್ಯಾಕೆಟ್‌ಗಳು", "ಪ್ಯಾಕೆಟ್ಗಳು"
     ],
     "pcs": [
-        "pcs", "piece", "pieces",
+        "pcs", "pc", "piece", "pieces", "unit", "units",
         "எண்ணிக்கை", "பீஸ்", "பீஸ்கள்",
         "पीस", "नग",
-        "నగలు", "పీస్",
-        "പീസ്",
-        "ಪೀಸ್", "ಖಂಡ"
+        "నగలు", "పీస్", "పీసులు",
+        "പീസ്", "എണ്ണം",
+        "ಪೀಸ್", "ಖಂಡ", "ಪೀಸ್‌ಗಳು"
     ],
     "box": [
         "box", "boxes",
@@ -151,10 +160,10 @@ SINGLE_NUMBER_WORDS = {
 
 # Multiplier scales
 MULT_WORDS = {
-    "crore": 10000000, "crores": 10000000, "கோடி": 10000000, "करोड़": 10000000, "కోటి": 10000000, "ലക്ഷം": 100000, "ಲಕ್ಷ": 100000,
-    "lakh": 100000, "lakhs": 100000, "லட்சம்": 100000, "लाख": 100000, "లక్ష": 100000,
-    "thousand": 1000, "ஆயிரம்": 1000, "हजार": 1000, "हज़ार": 1000, "వెయ్యి": 1000, "വേలు": 1000, "ആയിരം": 1000, "ಸಾವಿರ": 1000,
-    "hundred": 100, "நூறு": 100, "सौ": 100, "వంద": 100, "നൂറ്": 100, "ನೂರು": 100,
+    "crore": 10000000, "crores": 10000000, "கோடி": 10000000, "करोड़": 10000000, "కోటి": 10000000, "കോടി": 10000000, "ಕೋಟಿ": 10000000,
+    "lakh": 100000, "lakhs": 100000, "லட்சம்": 100000, "लाख": 100000, "లక్ష": 100000, "ലക്ഷം": 100000, "ಲಕ್ಷ": 100000,
+    "thousand": 1000, "thousands": 1000, "ஆயிரம்": 1000, "ஆயிரத்து": 1000, "हजार": 1000, "हज़ार": 1000, "వెయ్యి": 1000, "వేలు": 1000, "వేల": 1000, "ആയിരം": 1000, "ಸಾವಿರ": 1000,
+    "hundred": 100, "hundreds": 100, "நூறு": 100, "सौ": 100, "వంద": 100, "వందల": 100, "നൂറ്": 100, "ನೂರು": 100,
 }
 
 # Common kirana store items across 6 languages
@@ -269,16 +278,18 @@ Critical Instructions:
 
 def _normalize_kirana_text(text: str) -> str:
     """
-    Cleans and standardizes input text: normalizes currency markers,
-    commas in numbers (25,000 -> 25000), and separates glued numbers from units.
+    Cleans and standardizes input text:
+    - Normalizes currency markers (₹, Rs., INR) with word boundaries so words like 'liters' are untouched.
+    - Removes Indian and international comma grouping (1,00,000 -> 100000; 25,000 -> 25000).
+    - Separates glued numbers from units across Latin and all Indic scripts (Devanagari through Malayalam).
     """
     t = text
-    # Currency symbols to canonical markers
-    t = re.sub(r"[₹]|rs\.?|inr", " rupees ", t, flags=re.IGNORECASE)
-    # Handle numbers with commas like 25,000 -> 25000
-    t = re.sub(r"(\d+),(\d{3})", r"\1\2", t)
-    # Separate glued digits and letters: e.g. 5kg -> 5 kg, 10pkts -> 10 pkts, 250rs -> 250 rs
-    t = re.sub(r"(\d+(?:\.\d+)?)([a-zA-Z\u0B80-\u0DFF]+)", r"\1 \2", t)
+    # Currency symbols to canonical markers (avoiding partial matches inside words like 'liters')
+    t = re.sub(r"[₹]|\brs\.?(?=\s|\d|$)|\binr\b", " rupees ", t, flags=re.IGNORECASE)
+    # Handle Indian & international grouped numbers like 1,00,000 or 25,000 -> 100000 / 25000
+    t = re.sub(r"(?<=\d),(?=\d{2,3}(?:,|\b|\.))", "", t)
+    # Separate glued digits and letters: e.g. 5kg -> 5 kg, 5किलो -> 5 किलो, 250rs -> 250 rs
+    t = re.sub(r"(\d+(?:\.\d+)?)([a-zA-Z\u0900-\u0DFF]+)", r"\1 \2", t)
     return t
 
 
@@ -288,22 +299,36 @@ def _extract_numbers_with_context(text: str) -> List[Dict[str, Any]]:
     Identifies:
     - Number values (from digits, compound words, Indic scales, or fractions)
     - Context type: 'currency' (amount/price), 'unit' (quantity with unit), or 'standalone'
-    - Specific canonical unit ('kg', 'gm', 'ltr', 'packet', 'pcs')
+    - Specific canonical unit ('kg', 'gm', 'ltr', 'ml', 'packet', 'pcs', 'box')
     """
     norm = _normalize_kirana_text(text)
     low_text = norm.lower()
 
-    # 1. Replace multi-word number phrases (e.g. 'two hundred fifty', 'one and half')
+    # 1. Replace multi-word number phrases (e.g. 'two hundred fifty', 'two thousand')
     for phrase, val in sorted(SINGLE_NUMBER_WORDS.items(), key=lambda x: -len(x[0])):
         if " " in phrase and phrase in low_text:
             low_text = low_text.replace(phrase, f" {val} ")
 
-    # 2. Multipliers like "1.5 lakh" or "2 हजार" or "50 thousand"
+    # 1b. Replace single number words when followed by a multiplier word (e.g. "ten thousand", "one lakh", "पांच हजार")
+    mult_alt = "|".join(re.escape(m) for m in sorted(MULT_WORDS.keys(), key=lambda x: -len(x)))
+    for word, val in sorted(SINGLE_NUMBER_WORDS.items(), key=lambda x: -len(x[0])):
+        if " " not in word:
+            if word.isascii():
+                pat = rf"\b{re.escape(word)}\b(?=\s+(?:{mult_alt}))"
+            else:
+                pat = rf"(?<!\S){re.escape(word)}(?=\s+(?:{mult_alt}))"
+            low_text = re.sub(pat, f" {val} ", low_text)
+
+    # 2. Multipliers like "1.5 lakh" or "2 हजार" or "10 thousand"
     for mword, mval in sorted(MULT_WORDS.items(), key=lambda x: -len(x[0])):
         pattern = rf"(\d+(?:\.\d+)?)\s+{re.escape(mword)}"
-        def _mult_rep(match):
+        def _mult_rep(match, mv=mval):
             base_n = float(match.group(1))
-            return f" {base_n * mval} "
+            res = base_n * mv
+            # Preserve integer representation when exact
+            if res.is_integer():
+                return f" {int(res)} "
+            return f" {res} "
         low_text = re.sub(pattern, _mult_rep, low_text)
 
     # 3. Token-by-token evaluation
@@ -466,6 +491,73 @@ def _rule_based_fallback(text: str, language: str) -> Dict[str, Any]:
     # Default fallback quantities if appropriate
     default_product = product_name or "General Item"
 
+    # Detect per-unit pricing ("2 packets at ₹45 each", "10 items at ₹12 each")
+    per_unit_markers = [
+        "each", "per ", "apiece", "@",
+        "ஒவ்வொன்றும்", "வீதம்",
+        "प्रत्येक", "प्रति ", "हर एक",
+        "ఒక్కొక్కటి", "చొప్పున",
+        "ഒന്നിന്", "വീതം",
+        "ಪ್ರತಿ ", "ಒಂದಕ್ಕೆ",
+    ]
+    is_per_unit = any(m in t for m in per_unit_markers)
+    computed_unit_price = None
+    if is_per_unit and qty is not None and amount is not None:
+        unit_price_dec = Decimal(str(amount)).quantize(Decimal("0.01"))
+        qty_dec = Decimal(str(qty))
+        computed_unit_price = float(unit_price_dec)
+        amount = float((qty_dec * unit_price_dec).quantize(Decimal("0.01")))
+
+    # =========================================================================
+    # 0. Quantity Correction Commands ("Correct the quantity from 5 to 8")
+    # =========================================================================
+    correction_keywords = [
+        "correct", "change quantity", "update quantity", "make it", "instead of",
+        "மாற்று", "திருத்து", "லிருந்து",
+        "बदलो", "सही करो", "कर दो",
+        "మార్చు", "సవరించు",
+        "തിരുത്തുക", "മാറ്റുക",
+        "ಬದಲಿಸಿ", "ಸರಿಪಡಿಸಿ",
+    ]
+    if any(k in t for k in correction_keywords):
+        if not num_entities:
+            clarifications = {
+                "en": "Please specify the new quantity you would like to set.",
+                "ta": "மாற்ற வேண்டிய புதிய அளவைத் தெளிவாகக் கூறவும்.",
+                "hi": "कृपया नई सही मात्रा बताएं।",
+                "te": "దయచేసి కొత్త సరైన పరిమాణాన్ని తెలపండి.",
+                "ml": "ദയവായി പുതിയ ശരിയായ അളവ് വ്യക്തമാക്കുക.",
+                "kn": "ದಯವಿಟ್ಟು ಹೊಸ ಸರಿಯಾದ ಪ್ರಮಾಣವನ್ನು ತಿಳಿಸಿ.",
+            }
+            return {
+                "action": "CLARIFICATION_NEEDED",
+                "entities": {"product_name": product_name},
+                "requires_confirmation": True,
+                "reply_text": clarifications.get(language, clarifications["en"]),
+            }
+        new_qty = num_entities[-1]["val"]
+        prev_qty = num_entities[0]["val"] if len(num_entities) >= 2 else None
+        corr_unit = unit if unit != "pcs" or any(u in t for u in UNIT_WORDS["pcs"]) else None
+        replies = {
+            "en": f"Quantity updated to {new_qty:g}" + (f" {corr_unit}" if corr_unit else "") + ".",
+            "ta": f"அளவு {new_qty:g}" + (f" {corr_unit}" if corr_unit else "") + " ஆக மாற்றப்பட்டது.",
+            "hi": f"मात्रा बदलकर {new_qty:g}" + (f" {corr_unit}" if corr_unit else "") + " कर दी गई है।",
+            "te": f"పరిమాణం {new_qty:g}" + (f" {corr_unit}" if corr_unit else "") + "కి మార్చబడింది.",
+            "ml": f"അളവ് {new_qty:g}" + (f" {corr_unit}" if corr_unit else "") + " ആയി തിരുത്തി.",
+            "kn": f"ಪ್ರಮಾಣವನ್ನು {new_qty:g}" + (f" {corr_unit}" if corr_unit else "") + "ಗೆ ಬದಲಾಯಿಸಲಾಗಿದೆ.",
+        }
+        return {
+            "action": "CORRECT_QUANTITY",
+            "entities": {
+                "product_name": product_name,
+                "quantity": new_qty,
+                "previous_quantity": prev_qty,
+                "unit": corr_unit,
+            },
+            "requires_confirmation": True,
+            "reply_text": replies.get(language, replies["en"]),
+        }
+
     # =========================================================================
     # 1. Revenue / Collection / Today's Sales Check
     # =========================================================================
@@ -520,10 +612,23 @@ def _rule_based_fallback(text: str, language: str) -> Dict[str, Any]:
     )
 
     if is_add_stock:
-        # Check if quantity or product is completely missing
-        actual_qty = qty or (amount if qty is None and not any(c in t for c in CURRENCY_WORDS) else None)
+        # Check if quantity is missing -> ask for confirmation rather than silently guessing
+        actual_qty = qty if qty is not None else (amount if not any(c in t for c in CURRENCY_WORDS) else None)
         if actual_qty is None:
-            actual_qty = 10.0  # safe default if not explicitly zero
+            clarifications = {
+                "en": f"Please specify the exact quantity to add for {default_product}.",
+                "ta": f"{default_product} எவ்வளவு அளவு ஸ்டாக்கில் சேர்க்க வேண்டும் என்பதைக் கூறவும்.",
+                "hi": f"कृपया बताएं कि {default_product} की कितनी मात्रा स्टॉक में जोड़नी है।",
+                "te": f"{default_product} ఎంత పరిమాణం స్టాక్‌లో చేర్చాలో తెలపండి.",
+                "ml": f"{default_product} എത്ര അളവ് സ്റ്റോക്കിൽ ചേർക്കണമെന്ന് വ്യക്തമാക്കുക.",
+                "kn": f"{default_product} ಎಷ್ಟು ಪ್ರಮಾಣವನ್ನು ದಾಸ್ತಾನಿಗೆ ಸೇರಿಸಬೇಕು ಎಂದು ತಿಳಿಸಿ.",
+            }
+            return {
+                "action": "CLARIFICATION_NEEDED",
+                "entities": {"product_name": default_product, "unit": unit},
+                "requires_confirmation": True,
+                "reply_text": clarifications.get(language, clarifications["en"])
+            }
 
         replies = {
             "en": f"Adding {actual_qty} {unit} of {default_product} to inventory.",
@@ -539,6 +644,8 @@ def _rule_based_fallback(text: str, language: str) -> Dict[str, Any]:
                 "product_name": default_product,
                 "quantity": actual_qty,
                 "unit": unit,
+                "unit_price": computed_unit_price,
+                "total_amount": amount,
             },
             "requires_confirmation": False,
             "reply_text": replies.get(language, replies["en"])
@@ -596,8 +703,8 @@ def _rule_based_fallback(text: str, language: str) -> Dict[str, Any]:
         "ಮಾರಾಟ", "ಮಾರಿದೆ", "ಮಾರಿದ್ದೇನೆ", "ಮಾರಾಟವಾಯಿತು", "ಕೊಟ್ಟೆ", "ಬಿಲ್ ಮಾಡಿ", "ಸೇಲ್ ಆಯ್ತು"
     ]
     if any(k in t for k in sale_keywords):
-        # Ambiguity check: if quantity AND amount are completely absent
-        if qty is None and amount is None:
+        # Ambiguity check: if quantity is absent (even if amount is present, or both absent)
+        if qty is None:
             clarifications = {
                 "en": f"Please specify the quantity and selling price for {default_product}.",
                 "ta": f"{default_product} விற்பனைக்கான அளவு மற்றும் விலையைத் தெளிவாகக் கூறவும்.",
@@ -608,12 +715,12 @@ def _rule_based_fallback(text: str, language: str) -> Dict[str, Any]:
             }
             return {
                 "action": "CLARIFICATION_NEEDED",
-                "entities": {"product_name": default_product},
+                "entities": {"product_name": default_product, "total_amount": amount},
                 "requires_confirmation": True,
                 "reply_text": clarifications.get(language, clarifications["en"])
             }
 
-        final_qty = qty if qty is not None else 1.0
+        final_qty = qty
         final_amount = amount
 
         price_phrase = f" for ₹{final_amount}" if final_amount else ""
@@ -631,6 +738,7 @@ def _rule_based_fallback(text: str, language: str) -> Dict[str, Any]:
                 "product_name": default_product,
                 "quantity": final_qty,
                 "unit": unit,
+                "unit_price": computed_unit_price,
                 "total_amount": final_amount,
                 "payment_method": "CASH"
             },

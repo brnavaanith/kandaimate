@@ -64,6 +64,8 @@ def get_db_connection() -> Generator[mysql.connector.connection.MySQLConnection,
     try:
         pool = get_pool()
         connection = pool.get_connection()
+        if not connection.is_connected():
+            connection.reconnect(attempts=3, delay=1)
         yield connection
     except Exception:
         if connection and connection.is_connected():
@@ -211,6 +213,211 @@ def init_db(schema_path: Optional[Path] = None) -> Dict[str, Any]:
         return {
             "success": False,
             "message": f"Unexpected error during schema initialization: {str(ex)}",
+        }
+
+
+def ensure_schema_migrations() -> Dict[str, Any]:
+    """
+    Verifies and applies required schema migrations safely and idempotently:
+    1. Ensures 'email' column exists in 'users' table.
+    2. Ensures 'idx_users_email' index exists on 'users' table.
+    3. Ensures 'password_resets' table exists.
+    Preserves all existing user records and demo login data.
+    """
+    migrations_applied = []
+    try:
+        with get_db_cursor(dictionary=True) as cursor:
+            # 1. Check if email column exists in users
+            cursor.execute(
+                """
+                SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'users' AND COLUMN_NAME = 'email';
+                """,
+                (DB_NAME,)
+            )
+            col = cursor.fetchone()
+            if not col:
+                cursor.execute("ALTER TABLE users ADD COLUMN email VARCHAR(191) UNIQUE NULL AFTER phone;")
+                migrations_applied.append("Added email column to users table")
+
+            # 2. Check if idx_users_email index exists
+            cursor.execute(
+                """
+                SELECT COUNT(*) as cnt FROM INFORMATION_SCHEMA.STATISTICS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'users' AND INDEX_NAME = 'idx_users_email';
+                """,
+                (DB_NAME,)
+            )
+            idx = cursor.fetchone()
+            if not idx or idx["cnt"] == 0:
+                cursor.execute("CREATE INDEX idx_users_email ON users (email);")
+                migrations_applied.append("Created idx_users_email index on users table")
+
+            # 3. Check if password_resets table exists
+            cursor.execute(
+                """
+                SELECT COUNT(*) as cnt FROM INFORMATION_SCHEMA.TABLES
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'password_resets';
+                """,
+                (DB_NAME,)
+            )
+            tbl = cursor.fetchone()
+            if not tbl or tbl["cnt"] == 0:
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS password_resets (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        user_id INT NOT NULL,
+                        email VARCHAR(191) NOT NULL,
+                        reset_token VARCHAR(128) NOT NULL UNIQUE,
+                        expires_at DATETIME NOT NULL,
+                        is_used BOOLEAN NOT NULL DEFAULT FALSE,
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE,
+                        INDEX idx_reset_token (reset_token),
+                        INDEX idx_reset_email (email)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                    """
+                )
+                migrations_applied.append("Created password_resets table")
+
+            # 4. Check if user_sessions table exists (for persistent HttpOnly sessions & revocation)
+            cursor.execute(
+                """
+                SELECT COUNT(*) as cnt FROM INFORMATION_SCHEMA.TABLES
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'user_sessions';
+                """,
+                (DB_NAME,)
+            )
+            sess_tbl = cursor.fetchone()
+            if not sess_tbl or sess_tbl["cnt"] == 0:
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS user_sessions (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        jti VARCHAR(64) NOT NULL UNIQUE,
+                        user_id INT NOT NULL,
+                        expires_at DATETIME NOT NULL,
+                        is_revoked BOOLEAN NOT NULL DEFAULT FALSE,
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT fk_user_sessions_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE,
+                        INDEX idx_sessions_jti (jti),
+                        INDEX idx_sessions_user (user_id)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                    """
+                )
+                migrations_applied.append("Created user_sessions table")
+
+            # 5. Ensure user_id ownership columns, indexes, and FKs on all 7 business tables
+            business_tables = [
+                ("products", "fk_products_user", "idx_products_user"),
+                ("customers", "fk_customers_user", "idx_customers_user"),
+                ("sales", "fk_sales_user", "idx_sales_user"),
+                ("sale_items", "fk_sale_items_user", "idx_sale_items_user"),
+                ("expenses", "fk_expenses_user", "idx_expenses_user"),
+                ("customer_transactions", "fk_transactions_user", "idx_transactions_user"),
+                ("stock_movements", "fk_stock_user", "idx_stock_user"),
+            ]
+            for tbl_name, fk_name, idx_name in business_tables:
+                cursor.execute(
+                    """
+                    SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+                    WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = 'user_id';
+                    """,
+                    (DB_NAME, tbl_name)
+                )
+                if not cursor.fetchone():
+                    cursor.execute(f"ALTER TABLE {tbl_name} ADD COLUMN user_id INT NULL AFTER id;")
+                    migrations_applied.append(f"Added user_id column to {tbl_name}")
+
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) as cnt FROM INFORMATION_SCHEMA.STATISTICS
+                    WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND INDEX_NAME = %s;
+                    """,
+                    (DB_NAME, tbl_name, idx_name)
+                )
+                idx_row = cursor.fetchone()
+                if not idx_row or idx_row["cnt"] == 0:
+                    cursor.execute(f"CREATE INDEX {idx_name} ON {tbl_name} (user_id);")
+                    migrations_applied.append(f"Created {idx_name} on {tbl_name}")
+
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) as cnt FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+                    WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND CONSTRAINT_NAME = %s AND CONSTRAINT_TYPE = 'FOREIGN KEY';
+                    """,
+                    (DB_NAME, tbl_name, fk_name)
+                )
+                fk_row = cursor.fetchone()
+                if not fk_row or fk_row["cnt"] == 0:
+                    cursor.execute(
+                        f"ALTER TABLE {tbl_name} ADD CONSTRAINT {fk_name} FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;"
+                    )
+                    migrations_applied.append(f"Added FK {fk_name} on {tbl_name}")
+
+            # 6. Scope barcode and phone uniqueness per user instead of globally
+            cursor.execute(
+                """
+                SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'products' AND COLUMN_NAME = 'barcode' AND NON_UNIQUE = 0 AND INDEX_NAME != 'uq_products_user_barcode';
+                """,
+                (DB_NAME,)
+            )
+            for row in cursor.fetchall():
+                cursor.execute(f"ALTER TABLE products DROP INDEX {row['INDEX_NAME']};")
+                migrations_applied.append(f"Dropped global unique index {row['INDEX_NAME']} on products")
+
+            cursor.execute(
+                """
+                SELECT COUNT(*) as cnt FROM INFORMATION_SCHEMA.STATISTICS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'products' AND INDEX_NAME = 'uq_products_user_barcode';
+                """,
+                (DB_NAME,)
+            )
+            if cursor.fetchone()["cnt"] == 0:
+                cursor.execute("ALTER TABLE products ADD UNIQUE KEY uq_products_user_barcode (user_id, barcode);")
+                migrations_applied.append("Added uq_products_user_barcode on products")
+
+            cursor.execute(
+                """
+                SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'customers' AND COLUMN_NAME = 'phone' AND NON_UNIQUE = 0 AND INDEX_NAME != 'uq_customers_user_phone';
+                """,
+                (DB_NAME,)
+            )
+            for row in cursor.fetchall():
+                cursor.execute(f"ALTER TABLE customers DROP INDEX {row['INDEX_NAME']};")
+                migrations_applied.append(f"Dropped global unique index {row['INDEX_NAME']} on customers")
+
+            cursor.execute(
+                """
+                SELECT COUNT(*) as cnt FROM INFORMATION_SCHEMA.STATISTICS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'customers' AND INDEX_NAME = 'uq_customers_user_phone';
+                """,
+                (DB_NAME,)
+            )
+            if cursor.fetchone()["cnt"] == 0:
+                cursor.execute("ALTER TABLE customers ADD UNIQUE KEY uq_customers_user_phone (user_id, phone);")
+                migrations_applied.append("Added uq_customers_user_phone on customers")
+
+        return {
+            "success": True,
+            "migrations_applied": migrations_applied,
+            "message": f"Schema migrations verified. {len(migrations_applied)} migrations applied."
+        }
+    except mysql.connector.Error as err:
+        return {
+            "success": False,
+            "message": f"MySQL Migration Error [{err.errno}]: {err.msg}",
+            "error_code": err.errno,
+        }
+    except Exception as ex:
+        return {
+            "success": False,
+            "message": f"Unexpected error during schema migrations: {str(ex)}",
         }
 
 

@@ -68,12 +68,18 @@ const VoiceAssistant = {
         console.warn('Speech recognition notice:', event.error);
         this.isListening = false;
         this.updateUIListening(false);
-        
-        if (event.error === 'not-allowed') {
-          App.showToast('Microphone access denied. Please allow microphone permissions.');
+        const statusText = document.getElementById('voice-status-text');
+
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          App.showToast('Microphone access denied. Please enable microphone permissions in your browser settings.');
+          if (statusText) statusText.textContent = 'Microphone permission blocked. Type your command below.';
+        } else if (event.error === 'audio-capture') {
+          App.showToast('No microphone detected. Please connect a mic or type your command below.');
+          if (statusText) statusText.textContent = 'No microphone detected. Type your command below.';
+        } else if (event.error === 'network') {
+          if (statusText) statusText.textContent = 'Voice network unavailable. Type your command below.';
         } else if (event.error === 'no-speech') {
-          const statusText = document.getElementById('voice-status-text');
-          if (statusText) statusText.textContent = "No speech detected. Tap mic to try again.";
+          if (statusText) statusText.textContent = 'No speech detected. Tap mic to try again.';
         }
       };
 
@@ -267,6 +273,9 @@ const VoiceAssistant = {
     const statusText = document.getElementById('voice-status-text');
 
     if (statusText) statusText.textContent = "Processing with AI...";
+    const waveform = document.getElementById('audio-waveform');
+    waveform?.classList.remove('listening', 'speaking');
+    waveform?.classList.add('processing');
 
     try {
       const response = await API.processVoiceCommand(text.trim(), I18N.currentLanguage);
@@ -282,8 +291,9 @@ const VoiceAssistant = {
           replyText.textContent = response.speech_reply;
         }
 
-        // Play localized audio response via Web Speech Synthesis
-        this.speak(response.speech_reply, I18N.currentLanguage);
+        // Play localized audio response via Web Speech Synthesis (using natural TTS text if provided)
+        const spokenText = response.tts_text || this.normalizeTextForTTS(response.speech_reply, I18N.currentLanguage);
+        this.speak(spokenText, I18N.currentLanguage);
 
         // Auto refresh dashboard data if the action mutated the database
         if (["RECORD_SALE", "ADD_STOCK", "RECORD_EXPENSE", "ADD_CUSTOMER_CREDIT"].includes(response.detected_action)) {
@@ -298,15 +308,28 @@ const VoiceAssistant = {
       }
     } finally {
       this.isProcessing = false;
+      waveform?.classList.remove('processing');
       if (statusText) statusText.textContent = I18N.get('speakBtn');
     }
+  },
+
+  normalizeTextForTTS(text, lang) {
+    if (!text) return '';
+    let out = String(text);
+    // Strip Indian/international grouping commas inside numbers so TTS doesn't read commas
+    out = out.replace(/(?<=\d),(?=\d{2,3}(?:,|\b|\.))/g, '');
+    // Replace ₹ symbol with spoken currency word if any remain
+    const rupeeWords = { en: 'rupees ', ta: 'ரூபாய் ', hi: 'रुपये ', te: 'రూపాయలు ', ml: 'രൂപ ', kn: 'ರೂಪಾಯಿ ' };
+    out = out.replace(/₹\s*/g, rupeeWords[lang] || 'rupees ');
+    return out;
   },
 
   speak(text, lang) {
     if (!this.synth) return;
     try {
       this.synth.cancel(); // Stop any overlapping audio
-      const utterance = new SpeechSynthesisUtterance(text);
+      const cleanText = this.normalizeTextForTTS(text, lang);
+      const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.lang = this.locales[lang] || 'en-IN';
       utterance.rate = 0.95; // Clear natural retail cadence
       

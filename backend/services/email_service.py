@@ -7,13 +7,14 @@ Supports standard SMTP (TLS/SSL) with resilient fallback logging in development/
 """
 
 import os
+import time
 import smtplib
 import threading
 import logging
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Tuple
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -28,26 +29,83 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", "noreply@kadaimate.com")
 SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "KadaiMate Kirana OS")
 SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").lower() in ("true", "1", "yes")
+SMTP_TIMEOUT = int(os.getenv("SMTP_TIMEOUT", "10"))
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:8000")
 
 # In-memory store of the last sent email for testing and diagnostics
 LAST_SENT_EMAIL: Optional[Dict[str, Any]] = None
 
+# Deduplication guard to prevent duplicate emails from rapid repeated requests
+_DEDUP_LOCK = threading.Lock()
+_RECENT_EMAIL_CACHE: Dict[Tuple[str, str], float] = {}
+_DEDUP_WINDOW_SECONDS = 30.0
+
 
 def is_smtp_configured() -> bool:
-    """Checks if live SMTP credentials are configured."""
-    return bool(SMTP_HOST and SMTP_USER and SMTP_PASSWORD and SMTP_PASSWORD != "your_app_password_here")
+    """Checks if live SMTP credentials are configured (excluding example placeholders)."""
+    placeholder_users = {"", "your_email@gmail.com"}
+    placeholder_pws = {"", "your_app_password_here"}
+    return bool(
+        SMTP_HOST
+        and SMTP_USER not in placeholder_users
+        and SMTP_PASSWORD not in placeholder_pws
+    )
 
 
-def _send_email_sync(to_email: str, subject: str, html_content: str, text_content: str) -> bool:
-    """Internal synchronous sender handling SMTP transport and diagnostic capture."""
+def get_email_config_status() -> Dict[str, Any]:
+    """
+    Validates email configuration without exposing sensitive credentials.
+    Suitable for startup logs and /api/health diagnostics.
+    """
+    configured = is_smtp_configured()
+    valid_port = 1 <= SMTP_PORT <= 65535
+    return {
+        "configured": configured,
+        "mode": "smtp" if configured else "simulated",
+        "host": SMTP_HOST or None,
+        "port": SMTP_PORT if valid_port else None,
+        "tls": SMTP_USE_TLS,
+        "from_email": SMTP_FROM_EMAIL,
+        "valid": valid_port and bool(SMTP_FROM_EMAIL),
+    }
+
+
+def _is_duplicate_send(to_email: str, subject: str) -> bool:
+    """Prevents sending identical emails to the same recipient within the dedup window."""
+    key = (to_email.lower().strip(), subject)
+    now = time.monotonic()
+    with _DEDUP_LOCK:
+        # Prune stale entries
+        stale = [k for k, ts in _RECENT_EMAIL_CACHE.items() if now - ts > _DEDUP_WINDOW_SECONDS]
+        for k in stale:
+            del _RECENT_EMAIL_CACHE[k]
+        if key in _RECENT_EMAIL_CACHE:
+            return True
+        _RECENT_EMAIL_CACHE[key] = now
+        return False
+
+
+def _send_email_sync(
+    to_email: str,
+    subject: str,
+    html_content: str,
+    text_content: str,
+    dedup: bool = True,
+    max_retries: int = 2,
+) -> bool:
+    """Internal synchronous sender handling SMTP transport, retries, timeouts, and diagnostic capture."""
     global LAST_SENT_EMAIL
+
+    if dedup and _is_duplicate_send(to_email, subject):
+        logger.info(f"Suppressed duplicate email to {to_email} | Subject: '{subject}'")
+        return True
+
     LAST_SENT_EMAIL = {
         "to": to_email,
         "subject": subject,
         "html": html_content,
         "text": text_content,
-        "simulated": False
+        "simulated": False,
     }
 
     if not is_smtp_configured():
@@ -55,28 +113,71 @@ def _send_email_sync(to_email: str, subject: str, html_content: str, text_conten
         LAST_SENT_EMAIL["simulated"] = True
         return True
 
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = subject
-        msg["From"] = f"{SMTP_FROM_NAME} <{SMTP_FROM_EMAIL}>"
-        msg["To"] = to_email
+    sender_email = (
+        SMTP_USER
+        if ("gmail.com" in SMTP_HOST.lower() and SMTP_FROM_EMAIL == "noreply@kadaimate.com" and SMTP_USER)
+        else SMTP_FROM_EMAIL
+    )
 
-        msg.attach(MIMEText(text_content, "plain", "utf-8"))
-        msg.attach(MIMEText(html_content, "html", "utf-8"))
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = f"{SMTP_FROM_NAME} <{sender_email}>"
+    msg["To"] = to_email
+    msg.attach(MIMEText(text_content, "plain", "utf-8"))
+    msg.attach(MIMEText(html_content, "html", "utf-8"))
 
-        server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10)
-        if SMTP_USE_TLS:
-            server.starttls()
-        server.login(SMTP_USER, SMTP_PASSWORD)
-        server.sendmail(SMTP_FROM_EMAIL, [to_email], msg.as_string())
-        server.quit()
-        logger.info(f"Successfully dispatched live email to {to_email}")
-        return True
-    except Exception as exc:
-        logger.warning(f"Failed to send email via SMTP ({exc}). Captured in diagnostic store.")
-        LAST_SENT_EMAIL["simulated"] = True
-        LAST_SENT_EMAIL["error"] = str(exc)
-        return False
+    last_error = ""
+    use_ssl_fallback = False
+    for attempt in range(max_retries + 1):
+        server = None
+        try:
+            if SMTP_PORT == 465 or use_ssl_fallback:
+                port_to_use = 465 if use_ssl_fallback else SMTP_PORT
+                server = smtplib.SMTP_SSL(SMTP_HOST, port_to_use, timeout=SMTP_TIMEOUT)
+                server.ehlo()
+            else:
+                server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT)
+                server.ehlo()
+                if SMTP_USE_TLS:
+                    server.starttls()
+                    server.ehlo()
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.sendmail(sender_email, [to_email], msg.as_string())
+            logger.info(
+                f"Successfully dispatched live email to {to_email}"
+                + (" (via SSL 465 fallback)" if use_ssl_fallback else "")
+            )
+            return True
+        except smtplib.SMTPAuthenticationError as auth_exc:
+            # Never retry authentication failures and never log credentials
+            last_error = f"SMTP authentication failed (code {auth_exc.smtp_code})"
+            logger.error(f"SMTP authentication error sending to {to_email}: {last_error}")
+            break
+        except (smtplib.SMTPException, TimeoutError, OSError) as exc:
+            last_error = str(exc)
+            logger.warning(
+                f"Email delivery attempt {attempt + 1}/{max_retries + 1} failed for {to_email}: {last_error}"
+            )
+            # If port 587 STARTTLS timed out or was refused, fall back to port 465 SSL on next attempt
+            if SMTP_PORT == 587 and not use_ssl_fallback and isinstance(exc, (TimeoutError, OSError)):
+                logger.info(f"Port 587 unreachable for {SMTP_HOST}; switching to SSL port 465 fallback.")
+                use_ssl_fallback = True
+            elif attempt < max_retries:
+                time.sleep(0.5 * (attempt + 1))
+        except Exception as exc:
+            last_error = str(exc)
+            logger.error(f"Unexpected email error for {to_email}: {last_error}")
+            break
+        finally:
+            if server is not None:
+                try:
+                    server.quit()
+                except Exception:
+                    pass
+
+    LAST_SENT_EMAIL["simulated"] = True
+    LAST_SENT_EMAIL["error"] = last_error
+    return False
 
 
 def send_welcome_email(to_email: str, owner_name: str, shop_name: str, async_mode: bool = True) -> bool:
@@ -89,13 +190,22 @@ def send_welcome_email(to_email: str, owner_name: str, shop_name: str, async_mod
 
     html_content = f"""
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Welcome to KadaiMate</title>
+  <style>
+    @media only screen and (max-width: 620px) {{
+      .email-container {{ width: 100% !important; border-radius: 0 !important; }}
+      .email-pad {{ padding: 20px 16px !important; }}
+    }}
+  </style>
 </head>
-<body style="font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #F5F3ED; margin: 0; padding: 24px; color: #1E2922;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(20, 37, 31, 0.08); border: 1px solid #E6E2D8;">
+<body style="font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #F5F3ED; margin: 0; padding: 24px 12px; color: #1E2922;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr><td align="center">
+  <div class="email-container" style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(20, 37, 31, 0.08); border: 1px solid #E6E2D8; text-align: left;">
     <!-- Brand Header -->
     <div style="background-color: #14251F; padding: 32px 28px; text-align: center; border-bottom: 3px solid #D9A86C;">
       <h1 style="color: #FFFFFF; margin: 0; font-size: 26px; letter-spacing: -0.5px;">Kadai<span style="color: #D9A86C;">Mate</span></h1>
@@ -137,6 +247,8 @@ def send_welcome_email(to_email: str, owner_name: str, shop_name: str, async_mod
       © 2026 KadaiMate Technologies. Built for national competition excellence and retail empowerment across India.
     </div>
   </div>
+    </td></tr>
+  </table>
 </body>
 </html>
 """
@@ -171,13 +283,22 @@ def send_password_reset_email(to_email: str, owner_name: str, reset_link: str, e
     subject = "Reset Your KadaiMate Store Password"
     html_content = f"""
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Reset Password</title>
+  <style>
+    @media only screen and (max-width: 620px) {{
+      .email-container {{ width: 100% !important; border-radius: 0 !important; }}
+      .email-pad {{ padding: 20px 16px !important; }}
+    }}
+  </style>
 </head>
-<body style="font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #F5F3ED; margin: 0; padding: 24px; color: #1E2922;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(20, 37, 31, 0.08); border: 1px solid #E6E2D8;">
+<body style="font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #F5F3ED; margin: 0; padding: 24px 12px; color: #1E2922;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr><td align="center">
+  <div class="email-container" style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(20, 37, 31, 0.08); border: 1px solid #E6E2D8; text-align: left;">
     <!-- Header -->
     <div style="background-color: #14251F; padding: 28px; text-align: center; border-bottom: 3px solid #D9A86C;">
       <h1 style="color: #FFFFFF; margin: 0; font-size: 24px;">Kadai<span style="color: #D9A86C;">Mate</span></h1>
@@ -217,6 +338,8 @@ def send_password_reset_email(to_email: str, owner_name: str, reset_link: str, e
       © 2026 KadaiMate Technologies. Protecting India's Kirana Stores.
     </div>
   </div>
+    </td></tr>
+  </table>
 </body>
 </html>
 """

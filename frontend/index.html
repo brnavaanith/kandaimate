@@ -230,22 +230,10 @@
 
         <!-- 1. SIGN IN FORM -->
         <form id="auth-login-form" onsubmit="App.handleLogin(event)">
-          <!-- Demo Credentials Callout -->
-          <div class="demo-auth-box">
-            <div class="demo-auth-box-title">
-              <span>⚡ Competition & Demo Evaluation</span>
-              <span class="badge badge-gold">Quick Access</span>
-            </div>
-            <p>Use demo credentials: <strong>demo</strong> / <strong>demo123</strong> or click below for instant 1-click access:</p>
-            <button type="button" class="btn btn-gold btn-sm" onclick="App.loginWithDemo()" style="margin-top: 4px; width: 100%;">
-              ⚡ 1-Click Demo Login (Murugan Stores)
-            </button>
-          </div>
-
           <div class="auth-form-group">
-            <label for="login-username">Username or Mobile Number</label>
+            <label for="login-username">Email, Username, or Mobile Number</label>
             <div class="auth-input-wrapper">
-              <input type="text" id="login-username" name="username" class="auth-input" placeholder="Enter store username or 10-digit mobile" required autocomplete="username">
+              <input type="text" id="login-username" name="username" class="auth-input" placeholder="Enter email, username, or 10-digit mobile" required autocomplete="username">
             </div>
           </div>
 
@@ -282,7 +270,7 @@
             <input type="email" id="reg-email" name="reg_email" class="auth-input" placeholder="e.g. ramesh@kirana.com" required autocomplete="email">
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="auth-grid-2">
             <div class="auth-form-group">
               <label for="reg-shop-name">Store Name</label>
               <input type="text" id="reg-shop-name" name="reg_shop_name" class="auth-input" placeholder="e.g. Sri Lakshmi Kirana">
@@ -293,7 +281,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="auth-grid-2">
             <div class="auth-form-group">
               <label for="reg-password">Password *</label>
               <div class="auth-input-wrapper">
@@ -408,8 +396,11 @@
        DASHBOARD SAAS APPLICATION VIEW
        ===================================================================== -->
   <div id="dashboard-view" class="app-layout" style="display: none;">
-    <!-- Left Navigation Sidebar -->
-    <aside class="sidebar">
+    <!-- Mobile Drawer Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="App.closeMobileSidebar()"></div>
+
+    <!-- Left Navigation Sidebar (Desktop Sticky / Mobile Slide-Out Drawer) -->
+    <aside id="dashboard-sidebar" class="sidebar" aria-label="Store Navigation">
       <div class="sidebar-header">
         <div class="brand-icon">K</div>
         <div class="brand-name" style="color: var(--color-surface-ivory);">Kadai<span style="color: var(--color-accent-gold);">Mate</span></div>
@@ -465,6 +456,7 @@
       <!-- Top Action Bar -->
       <header class="topbar">
         <div class="topbar-left">
+          <button id="mobile-menu-btn" class="mobile-menu-btn" onclick="App.toggleMobileSidebar()" aria-label="Open navigation menu" aria-expanded="false">☰</button>
           <h1 id="topbar-page-title" class="page-title" data-i18n="navOverview">Overview</h1>
         </div>
 
@@ -766,6 +758,30 @@
         </div>
       </div>
     </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile Quick Navigation">
+      <button type="button" class="mobile-nav-item active" data-tab="overview" onclick="App.switchDashboardTab('overview')">
+        <span class="mobile-nav-icon">📊</span>
+        <span class="mobile-nav-label" data-i18n="navOverview">Overview</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="pos" onclick="App.switchDashboardTab('pos')">
+        <span class="mobile-nav-icon">🛒</span>
+        <span class="mobile-nav-label" data-i18n="navPOS">POS</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="inventory" onclick="App.switchDashboardTab('inventory')">
+        <span class="mobile-nav-icon">📦</span>
+        <span class="mobile-nav-label" data-i18n="navInventory">Stock</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="khata" onclick="App.switchDashboardTab('khata')">
+        <span class="mobile-nav-icon">📖</span>
+        <span class="mobile-nav-label" data-i18n="navKhata">Khata</span>
+      </button>
+      <button type="button" class="mobile-nav-item" onclick="App.toggleMobileSidebar()" aria-label="More menu">
+        <span class="mobile-nav-icon">☰</span>
+        <span class="mobile-nav-label">Menu</span>
+      </button>
+    </nav>
   </div>
 
   <!-- =====================================================================

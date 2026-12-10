@@ -11,14 +11,17 @@ from backend.database import get_db_cursor, get_db_connection
 from backend.utils.validators import ProductCreate, ProductUpdate, StockAdjustment
 
 
-def create_product(data: ProductCreate) -> Dict[str, Any]:
+def create_product(user_id: int, data: ProductCreate) -> Dict[str, Any]:
     """
-    Creates a new product in the inventory.
+    Creates a new product in the authenticated user's inventory.
     """
     with get_db_cursor(dictionary=True) as cursor:
-        # Check barcode uniqueness if provided
+        # Check barcode uniqueness per user if provided
         if data.barcode:
-            cursor.execute("SELECT id FROM products WHERE barcode = %s AND is_active = TRUE;", (data.barcode,))
+            cursor.execute(
+                "SELECT id FROM products WHERE barcode = %s AND user_id = %s AND is_active = TRUE;",
+                (data.barcode, user_id),
+            )
             if cursor.fetchone():
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -27,13 +30,14 @@ def create_product(data: ProductCreate) -> Dict[str, Any]:
 
         query = """
         INSERT INTO products (
-            barcode, name, name_secondary, category, unit,
+            user_id, barcode, name, name_secondary, category, unit,
             cost_price, selling_price, current_stock, min_stock_level, is_active
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE);
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE);
         """
         cursor.execute(
             query,
             (
+                user_id,
                 data.barcode or None,
                 data.name.strip(),
                 data.name_secondary.strip() if data.name_secondary else None,
@@ -52,16 +56,17 @@ def create_product(data: ProductCreate) -> Dict[str, Any]:
             cursor.execute(
                 """
                 INSERT INTO stock_movements (
-                    product_id, change_type, quantity_change, quantity_after, notes
-                ) VALUES (%s, 'PURCHASE', %s, %s, 'Initial opening stock');
+                    user_id, product_id, change_type, quantity_change, quantity_after, notes
+                ) VALUES (%s, %s, 'PURCHASE', %s, %s, 'Initial opening stock');
                 """,
-                (new_id, float(data.current_stock), float(data.current_stock))
+                (user_id, new_id, float(data.current_stock), float(data.current_stock))
             )
 
-    return get_product_by_id(new_id)
+    return get_product_by_id(user_id, new_id)
 
 
 def get_products(
+    user_id: int,
     search: Optional[str] = None,
     category: Optional[str] = None,
     low_stock_only: bool = False,
@@ -70,8 +75,8 @@ def get_products(
     offset: int = 0
 ) -> List[Dict[str, Any]]:
     """
-    Lists products with flexible search (name, regional name, barcode), category filtering,
-    and low-stock alerts.
+    Lists products belonging to the authenticated user with flexible search,
+    category filtering, and low-stock alerts.
     """
     query = """
     SELECT 
@@ -80,9 +85,9 @@ def get_products(
         is_active, created_at, updated_at,
         (current_stock <= min_stock_level) AS is_low_stock
     FROM products
-    WHERE 1=1
+    WHERE user_id = %s
     """
-    params = []
+    params = [user_id]
 
     if not include_inactive:
         query += " AND is_active = TRUE"
@@ -111,9 +116,9 @@ def get_products(
         return products
 
 
-def get_product_by_id(product_id: int) -> Dict[str, Any]:
+def get_product_by_id(user_id: int, product_id: int) -> Dict[str, Any]:
     """
-    Retrieves a single product by its database ID.
+    Retrieves a single product by its database ID, scoped to the authenticated user.
     """
     query = """
     SELECT 
@@ -122,10 +127,10 @@ def get_product_by_id(product_id: int) -> Dict[str, Any]:
         is_active, created_at, updated_at,
         (current_stock <= min_stock_level) AS is_low_stock
     FROM products
-    WHERE id = %s;
+    WHERE id = %s AND user_id = %s;
     """
     with get_db_cursor(dictionary=True) as cursor:
-        cursor.execute(query, (product_id,))
+        cursor.execute(query, (product_id, user_id))
         product = cursor.fetchone()
         if not product:
             raise HTTPException(
@@ -137,9 +142,9 @@ def get_product_by_id(product_id: int) -> Dict[str, Any]:
         return product
 
 
-def get_product_by_barcode(barcode: str) -> Optional[Dict[str, Any]]:
+def get_product_by_barcode(user_id: int, barcode: str) -> Optional[Dict[str, Any]]:
     """
-    Looks up a product by its barcode.
+    Looks up a product by its barcode for the authenticated user.
     """
     query = """
     SELECT 
@@ -148,10 +153,10 @@ def get_product_by_barcode(barcode: str) -> Optional[Dict[str, Any]]:
         is_active, created_at, updated_at,
         (current_stock <= min_stock_level) AS is_low_stock
     FROM products
-    WHERE barcode = %s AND is_active = TRUE;
+    WHERE barcode = %s AND user_id = %s AND is_active = TRUE;
     """
     with get_db_cursor(dictionary=True) as cursor:
-        cursor.execute(query, (barcode.strip(),))
+        cursor.execute(query, (barcode.strip(), user_id))
         product = cursor.fetchone()
         if product:
             product["is_low_stock"] = bool(product["is_low_stock"])
@@ -159,12 +164,12 @@ def get_product_by_barcode(barcode: str) -> Optional[Dict[str, Any]]:
         return product
 
 
-def update_product(product_id: int, data: ProductUpdate) -> Dict[str, Any]:
+def update_product(user_id: int, product_id: int, data: ProductUpdate) -> Dict[str, Any]:
     """
-    Updates existing product properties safely.
+    Updates existing product properties safely for the authenticated owner.
     """
-    # Verify product exists
-    existing = get_product_by_id(product_id)
+    # Verify product exists and belongs to user
+    existing = get_product_by_id(user_id, product_id)
 
     updates = []
     params = []
@@ -198,8 +203,8 @@ def update_product(product_id: int, data: ProductUpdate) -> Dict[str, Any]:
         params.append(bool(data.is_active))
 
     if updates:
-        query = f"UPDATE products SET {', '.join(updates)} WHERE id = %s;"
-        params.append(product_id)
+        query = f"UPDATE products SET {', '.join(updates)} WHERE id = %s AND user_id = %s;"
+        params.extend([product_id, user_id])
         with get_db_cursor() as cursor:
             cursor.execute(query, tuple(params))
 
@@ -208,6 +213,7 @@ def update_product(product_id: int, data: ProductUpdate) -> Dict[str, Any]:
         diff = Decimal(str(data.current_stock)) - Decimal(str(existing["current_stock"]))
         if diff != Decimal("0"):
             adjust_stock(
+                user_id,
                 product_id,
                 StockAdjustment(
                     quantity_change=diff,
@@ -216,18 +222,22 @@ def update_product(product_id: int, data: ProductUpdate) -> Dict[str, Any]:
                 )
             )
 
-    return get_product_by_id(product_id)
+    return get_product_by_id(user_id, product_id)
 
 
-def adjust_stock(product_id: int, adjustment: StockAdjustment) -> Dict[str, Any]:
+def adjust_stock(user_id: int, product_id: int, adjustment: StockAdjustment) -> Dict[str, Any]:
     """
-    Adjusts stock level and records an audit movement in stock_movements atomically.
+    Adjusts stock level and records an audit movement in stock_movements atomically,
+    enforcing user ownership.
     """
     with get_db_connection() as conn:
         cursor = conn.cursor(dictionary=True)
         try:
-            # Lock the product row for update
-            cursor.execute("SELECT current_stock FROM products WHERE id = %s FOR UPDATE;", (product_id,))
+            # Lock the product row for update (scoped to owner)
+            cursor.execute(
+                "SELECT current_stock FROM products WHERE id = %s AND user_id = %s FOR UPDATE;",
+                (product_id, user_id),
+            )
             row = cursor.fetchone()
             if not row:
                 raise HTTPException(
@@ -246,18 +256,19 @@ def adjust_stock(product_id: int, adjustment: StockAdjustment) -> Dict[str, Any]
 
             # Update stock in products table
             cursor.execute(
-                "UPDATE products SET current_stock = %s WHERE id = %s;",
-                (float(new_stock), product_id)
+                "UPDATE products SET current_stock = %s WHERE id = %s AND user_id = %s;",
+                (float(new_stock), product_id, user_id)
             )
 
             # Record stock movement
             cursor.execute(
                 """
                 INSERT INTO stock_movements (
-                    product_id, change_type, quantity_change, quantity_after, notes
-                ) VALUES (%s, %s, %s, %s, %s);
+                    user_id, product_id, change_type, quantity_change, quantity_after, notes
+                ) VALUES (%s, %s, %s, %s, %s, %s);
                 """,
                 (
+                    user_id,
                     product_id,
                     adjustment.change_type,
                     float(adjustment.quantity_change),
@@ -273,25 +284,27 @@ def adjust_stock(product_id: int, adjustment: StockAdjustment) -> Dict[str, Any]
         finally:
             cursor.close()
 
-    return get_product_by_id(product_id)
+    return get_product_by_id(user_id, product_id)
 
 
-def delete_product(product_id: int) -> Dict[str, Any]:
+def delete_product(user_id: int, product_id: int) -> Dict[str, Any]:
     """
-    Safely soft-deletes a product by setting is_active = FALSE.
-    Prevents breaking existing sale_items historical records.
+    Safely soft-deletes a product owned by the authenticated user.
     """
-    get_product_by_id(product_id)  # verify existence
+    get_product_by_id(user_id, product_id)  # verify existence & ownership
     with get_db_cursor() as cursor:
-        cursor.execute("UPDATE products SET is_active = FALSE WHERE id = %s;", (product_id,))
+        cursor.execute("UPDATE products SET is_active = FALSE WHERE id = %s AND user_id = %s;", (product_id, user_id))
     return {"success": True, "message": f"Product {product_id} deactivated safely."}
 
 
-def get_categories() -> List[str]:
+def get_categories(user_id: int) -> List[str]:
     """
-    Retrieves distinct categories of active products.
+    Retrieves distinct categories of active products for the authenticated user.
     """
     with get_db_cursor(dictionary=True) as cursor:
-        cursor.execute("SELECT DISTINCT category FROM products WHERE is_active = TRUE ORDER BY category ASC;")
+        cursor.execute(
+            "SELECT DISTINCT category FROM products WHERE user_id = %s AND is_active = TRUE ORDER BY category ASC;",
+            (user_id,),
+        )
         rows = cursor.fetchall()
         return [row["category"] for row in rows if row["category"]]

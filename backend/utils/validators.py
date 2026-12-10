@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 # =====================================================================
 class UserRegisterRequest(BaseModel):
     owner_name: str = Field(..., min_length=2, max_length=120, description="Full name of shop owner")
-    email: str = Field(..., min_length=5, max_length=191, description="Registered email address")
+    email: Optional[str] = Field(default=None, max_length=191, description="Registered email address")
     password: str = Field(..., min_length=6, max_length=128)
     confirm_password: Optional[str] = Field(default=None, min_length=6, max_length=128)
     username: Optional[str] = Field(default=None, min_length=3, max_length=80)
@@ -270,6 +270,7 @@ class VoiceCommandResponse(BaseModel):
     detected_action: str
     parsed_entities: Dict[str, Any]
     speech_reply: str
+    tts_text: Optional[str] = None
     execution_result: Optional[Dict[str, Any]] = None
     requires_confirmation: bool = False
     confirmation_payload: Optional[Dict[str, Any]] = None

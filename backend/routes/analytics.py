@@ -7,16 +7,17 @@ weekly revenue vs expenses, low-stock alerts, and fast-moving products.
 from typing import Dict, Any, List
 import datetime
 from decimal import Decimal
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from backend.database import get_db_cursor
+from backend.utils.security import get_current_user
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics & Reports"])
 
 
 @router.get("/overview")
-def get_dashboard_overview() -> Dict[str, Any]:
+def get_dashboard_overview(current_user: dict = Depends(get_current_user)) -> Dict[str, Any]:
     """
-    Aggregates high-level metrics for the main SaaS dashboard:
+    Aggregates high-level metrics for the authenticated user's SaaS dashboard:
     - Today's sales count and total revenue
     - Today's expenses
     - Estimated gross profit (Revenue - Cost of Goods Sold)
@@ -24,6 +25,7 @@ def get_dashboard_overview() -> Dict[str, Any]:
     - Low-stock count
     - Total outstanding Udhar (credit)
     """
+    user_id = current_user["user_id"]
     today = datetime.date.today()
 
     with get_db_cursor(dictionary=True) as cursor:
@@ -34,16 +36,16 @@ def get_dashboard_overview() -> Dict[str, Any]:
                 COUNT(*) as today_orders,
                 COALESCE(SUM(total_amount), 0.00) as today_revenue
             FROM sales
-            WHERE DATE(created_at) = %s;
+            WHERE user_id = %s AND DATE(created_at) = %s;
             """,
-            (today,)
+            (user_id, today)
         )
         sales_row = cursor.fetchone() or {"today_orders": 0, "today_revenue": 0.0}
 
         # Today's expenses
         cursor.execute(
-            "SELECT COALESCE(SUM(amount), 0.00) as today_expenses FROM expenses WHERE expense_date = %s;",
-            (today,)
+            "SELECT COALESCE(SUM(amount), 0.00) as today_expenses FROM expenses WHERE user_id = %s AND expense_date = %s;",
+            (user_id, today)
         )
         exp_row = cursor.fetchone() or {"today_expenses": 0.0}
 
@@ -54,9 +56,9 @@ def get_dashboard_overview() -> Dict[str, Any]:
             FROM sale_items si
             JOIN sales s ON si.sale_id = s.id
             LEFT JOIN products p ON si.product_id = p.id
-            WHERE DATE(s.created_at) = %s;
+            WHERE s.user_id = %s AND DATE(s.created_at) = %s;
             """,
-            (today,)
+            (user_id, today)
         )
         cogs_row = cursor.fetchone() or {"today_cogs": 0.0}
 
@@ -67,14 +69,16 @@ def get_dashboard_overview() -> Dict[str, Any]:
                 COUNT(*) as total_products,
                 SUM(CASE WHEN current_stock <= min_stock_level THEN 1 ELSE 0 END) as low_stock_count
             FROM products
-            WHERE is_active = TRUE;
+            WHERE user_id = %s AND is_active = TRUE;
             """,
+            (user_id,)
         )
         prod_row = cursor.fetchone() or {"total_products": 0, "low_stock_count": 0}
 
         # Outstanding customer Udhar
         cursor.execute(
-            "SELECT COALESCE(SUM(current_balance), 0.00) as total_udhar FROM customers WHERE is_active = TRUE AND current_balance > 0;"
+            "SELECT COALESCE(SUM(current_balance), 0.00) as total_udhar FROM customers WHERE user_id = %s AND is_active = TRUE AND current_balance > 0;",
+            (user_id,)
         )
         udhar_row = cursor.fetchone() or {"total_udhar": 0.0}
 
@@ -97,10 +101,11 @@ def get_dashboard_overview() -> Dict[str, Any]:
 
 
 @router.get("/weekly")
-def get_weekly_trend() -> List[Dict[str, Any]]:
+def get_weekly_trend(current_user: dict = Depends(get_current_user)) -> List[Dict[str, Any]]:
     """
-    Returns day-by-day sales and expenses for the last 7 days for visual charting.
+    Returns day-by-day sales and expenses for the last 7 days for the authenticated user.
     """
+    user_id = current_user["user_id"]
     today = datetime.date.today()
     start_date = today - datetime.timedelta(days=6)
 
@@ -112,10 +117,10 @@ def get_weekly_trend() -> List[Dict[str, Any]]:
                 COUNT(*) as order_count,
                 COALESCE(SUM(total_amount), 0.00) as revenue
             FROM sales
-            WHERE DATE(created_at) BETWEEN %s AND %s
+            WHERE user_id = %s AND DATE(created_at) BETWEEN %s AND %s
             GROUP BY DATE(created_at);
             """,
-            (start_date, today)
+            (user_id, start_date, today)
         )
         sales_data = {r["sale_day"].isoformat(): r for r in cursor.fetchall()}
 
@@ -125,10 +130,10 @@ def get_weekly_trend() -> List[Dict[str, Any]]:
                 expense_date as exp_day,
                 COALESCE(SUM(amount), 0.00) as total_expense
             FROM expenses
-            WHERE expense_date BETWEEN %s AND %s
+            WHERE user_id = %s AND expense_date BETWEEN %s AND %s
             GROUP BY expense_date;
             """,
-            (start_date, today)
+            (user_id, start_date, today)
         )
         exp_data = {r["exp_day"].isoformat(): float(r["total_expense"]) for r in cursor.fetchall()}
 
@@ -153,9 +158,12 @@ def get_weekly_trend() -> List[Dict[str, Any]]:
 
 
 @router.get("/top-selling")
-def get_top_selling_items(limit: int = 5) -> List[Dict[str, Any]]:
+def get_top_selling_items(
+    limit: int = 5,
+    current_user: dict = Depends(get_current_user),
+) -> List[Dict[str, Any]]:
     """
-    Returns top fast-moving products by quantity sold and total revenue.
+    Returns top fast-moving products by quantity sold and total revenue for the authenticated user.
     """
     with get_db_cursor(dictionary=True) as cursor:
         cursor.execute(
@@ -167,10 +175,11 @@ def get_top_selling_items(limit: int = 5) -> List[Dict[str, Any]]:
                 SUM(subtotal) as total_sales_value,
                 COUNT(DISTINCT sale_id) as order_appearances
             FROM sale_items
+            WHERE user_id = %s
             GROUP BY product_name, unit
             ORDER BY total_quantity_sold DESC
             LIMIT %s;
             """,
-            (limit,)
+            (current_user["user_id"], limit)
         )
         return cursor.fetchall()
