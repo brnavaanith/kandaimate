@@ -22,7 +22,13 @@ from backend.database import get_db_cursor
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv("JWT_SECRET", "kadaimate_super_secure_secret_key_kirana_saas_2026")
+_DEV_JWT_FALLBACK = "kadaimate_super_secure_secret_key_kirana_saas_2026"
+_is_production = bool(os.getenv("VERCEL")) or os.getenv("ENVIRONMENT", "development").strip().lower() in ("production", "prod")
+_configured_secret = os.getenv("JWT_SECRET", "").strip()
+if _is_production and (not _configured_secret or _configured_secret == _DEV_JWT_FALLBACK):
+    raise RuntimeError("JWT_SECRET must be set to a strong, non-default secret in production.")
+
+SECRET_KEY = _configured_secret or _DEV_JWT_FALLBACK
 TOKEN_EXPIRY_SECONDS = 7 * 24 * 3600  # 7 days
 
 security_bearer = HTTPBearer(auto_error=False)

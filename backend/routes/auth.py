@@ -46,19 +46,22 @@ logger = logging.getLogger("kadaimate.auth")
 EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
 
 
-def _set_session_cookie(response: Response, request: Request, token: str) -> None:
-    """Sets a persistent HttpOnly SameSite=Lax cookie (with Secure on HTTPS)."""
-    is_https = (
+def _is_https_request(request: Request) -> bool:
+    return (
         request.url.scheme == "https"
         or request.headers.get("x-forwarded-proto", "").lower() == "https"
     )
+
+
+def _set_session_cookie(response: Response, request: Request, token: str) -> None:
+    """Sets a persistent HttpOnly SameSite=Lax cookie (with Secure on HTTPS)."""
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
         max_age=TOKEN_EXPIRY_SECONDS,
         expires=TOKEN_EXPIRY_SECONDS,
         httponly=True,
-        secure=is_https,
+        secure=_is_https_request(request),
         samesite="lax",
         path="/",
     )
@@ -301,7 +304,13 @@ def logout_user(request: Request, response: Response):
     for tok in (cookie_token, bearer_token):
         if tok:
             revoke_session(tok)
-    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/", samesite="lax")
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        secure=_is_https_request(request),
+        samesite="lax",
+    )
     return {"success": True, "message": "Signed out successfully."}
 
 

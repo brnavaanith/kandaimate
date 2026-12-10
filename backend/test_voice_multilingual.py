@@ -3,10 +3,18 @@ KadaiMate - Rigorous Multilingual Voice Test Across All 6 Languages
 Tests speech parsing, database execution, and native language feedback.
 """
 
+import os
 import sys
+import time
 from pathlib import Path
+from unittest.mock import patch
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
+
+os.environ.setdefault("DB_NAME", "kadaimate_test_db")
+from backend.database import DB_NAME
+assert DB_NAME != "kadaimate_db", f"SAFETY ABORT: Refusing to run tests against '{DB_NAME}'"
 
 from fastapi.testclient import TestClient
 from backend.main import app
@@ -65,8 +73,29 @@ TEST_CASES = [
 
 def test_all_voice_cases():
     print("==================================================")
-    print("KADAIMATE - 6 LANGUAGES RIGOROUS VOICE TESTING")
+    print(f"KADAIMATE - 6 LANGUAGES RIGOROUS VOICE TESTING ({DB_NAME})")
     print("==================================================")
+
+    # Confirm unauthenticated voice call is rejected
+    unauth = client.post("/api/voice/process", json={"text": "5 kg rice sold for 250 rupees", "language": "en"})
+    assert unauth.status_code == 401, f"Expected 401 for unauthenticated voice request, got {unauth.status_code}"
+
+    # Register an isolated test user to obtain a valid HttpOnly session
+    ts = int(time.time() * 1000)
+    with patch("backend.routes.auth.send_welcome_email", return_value={"success": True}):
+        reg = client.post(
+            "/api/auth/register",
+            json={
+                "owner_name": "Voice Tester",
+                "email": f"voice_multi_{ts}@example.com",
+                "shop_name": "Voice Test Store",
+                "phone": None,
+                "password": "VoicePassword123!",
+                "confirm_password": "VoicePassword123!",
+                "preferred_language": "en",
+            },
+        )
+    assert reg.status_code == 200, f"Test user registration failed: {reg.text}"
 
     passed = 0
     total = len(TEST_CASES)

@@ -23,9 +23,41 @@ DB_USER: str = os.getenv("DB_USER", "root")
 DB_PASSWORD: str = os.getenv("DB_PASSWORD", "")
 DB_NAME: str = os.getenv("DB_NAME", "kadaimate_db")
 POOL_NAME: str = "kadaimate_pool"
-POOL_SIZE: int = int(os.getenv("DB_POOL_SIZE", "5"))
+_default_pool_size = "1" if os.getenv("VERCEL") else "5"
+POOL_SIZE: int = int(os.getenv("DB_POOL_SIZE", _default_pool_size))
+DB_CONNECT_TIMEOUT: int = int(os.getenv("DB_CONNECT_TIMEOUT", "10"))
+DB_SSL_CA: str = os.getenv("DB_SSL_CA", "").strip()
+DB_SSL_VERIFY: str = os.getenv("DB_SSL_VERIFY", "").strip().lower()
+DB_SSL_DISABLED: str = os.getenv("DB_SSL_DISABLED", "").strip().lower()
 
 _pool: Optional[pooling.MySQLConnectionPool] = None
+
+
+def _build_db_config(include_database: bool = True) -> Dict[str, Any]:
+    """
+    Builds MySQL connection configuration with optional TLS/SSL for cloud databases
+    while preserving local non-SSL defaults.
+    """
+    cfg: Dict[str, Any] = {
+        "host": DB_HOST,
+        "port": DB_PORT,
+        "user": DB_USER,
+        "password": DB_PASSWORD,
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_unicode_ci",
+        "connection_timeout": DB_CONNECT_TIMEOUT,
+    }
+    if include_database:
+        cfg["database"] = DB_NAME
+    if DB_SSL_CA:
+        cfg["ssl_ca"] = DB_SSL_CA
+        if DB_SSL_VERIFY in ("true", "1", "yes"):
+            cfg["ssl_verify_cert"] = True
+        elif DB_SSL_VERIFY in ("false", "0", "no"):
+            cfg["ssl_verify_cert"] = False
+    if DB_SSL_DISABLED in ("true", "1", "yes"):
+        cfg["ssl_disabled"] = True
+    return cfg
 
 
 def get_pool() -> pooling.MySQLConnectionPool:
@@ -34,16 +66,8 @@ def get_pool() -> pooling.MySQLConnectionPool:
     """
     global _pool
     if _pool is None:
-        dbconfig = {
-            "host": DB_HOST,
-            "port": DB_PORT,
-            "user": DB_USER,
-            "password": DB_PASSWORD,
-            "database": DB_NAME,
-            "charset": "utf8mb4",
-            "collation": "utf8mb4_unicode_ci",
-            "autocommit": False,
-        }
+        dbconfig = _build_db_config(include_database=True)
+        dbconfig["autocommit"] = False
         _pool = pooling.MySQLConnectionPool(
             pool_name=POOL_NAME,
             pool_size=POOL_SIZE,
@@ -99,17 +123,8 @@ def test_connection() -> Dict[str, Any]:
     Returns status dictionary detailing connection state, database name, and table list.
     """
     try:
-        # First attempt connecting directly or via pool
-        conn = mysql.connector.connect(
-            host=DB_HOST,
-            port=DB_PORT,
-            user=DB_USER,
-            password=DB_PASSWORD,
-            database=DB_NAME,
-            charset="utf8mb4",
-            collation="utf8mb4_unicode_ci",
-            connection_timeout=5,
-        )
+        # Connect directly using shared config (includes optional SSL/TLS)
+        conn = mysql.connector.connect(**_build_db_config(include_database=True))
         if conn.is_connected():
             cursor = conn.cursor(dictionary=True)
             cursor.execute("SELECT VERSION() as version, DATABASE() as current_db;")
@@ -159,15 +174,7 @@ def init_db(schema_path: Optional[Path] = None) -> Dict[str, Any]:
 
     try:
         # Connect to MySQL server (without specifying DB first to allow DB creation if needed)
-        conn = mysql.connector.connect(
-            host=DB_HOST,
-            port=DB_PORT,
-            user=DB_USER,
-            password=DB_PASSWORD,
-            charset="utf8mb4",
-            collation="utf8mb4_unicode_ci",
-            connection_timeout=5,
-        )
+        conn = mysql.connector.connect(**_build_db_config(include_database=False))
         cursor = conn.cursor()
         
         with open(schema_path, "r", encoding="utf-8") as f:

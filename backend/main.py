@@ -38,10 +38,32 @@ app = FastAPI(
     redoc_url="/api/redoc",
 )
 
-# CORS Middleware (allows cross-origin requests from web clients & mobile devices)
+def _get_allowed_origins() -> list[str]:
+    """
+    Resolves explicit CORS allowed origins for credentialed requests.
+    Avoids wildcard '*' with allow_credentials=True.
+    """
+    raw = os.getenv("ALLOWED_ORIGINS", "").strip()
+    if raw:
+        return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
+    origins = []
+    frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+    if frontend_url:
+        origins.append(frontend_url)
+    vercel_url = os.getenv("VERCEL_URL", "").strip()
+    if vercel_url:
+        origins.append(f"https://{vercel_url}".rstrip("/"))
+    for local_origin in ("http://localhost:8000", "http://127.0.0.1:8000"):
+        if local_origin not in origins:
+            origins.append(local_origin)
+    return origins
+
+
+# CORS Middleware (explicit origins for credentialed HttpOnly cookie requests)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_get_allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -60,15 +82,25 @@ app.include_router(ai_voice.router)
 @app.on_event("startup")
 def on_startup():
     """
-    Validates database connectivity and verifies schema migrations on startup.
+    Validates database connectivity and optionally verifies schema migrations on startup.
+    In serverless production (VERCEL=1), DDL migrations are skipped unless RUN_MIGRATIONS_ON_STARTUP=true.
     """
     from backend.database import ensure_schema_migrations, test_connection
     logger.info("Starting KadaiMate Core API...")
-    try:
-        migration_res = ensure_schema_migrations()
-        logger.info(f"Schema migration check: {migration_res.get('message', migration_res)}")
-    except Exception as ex:
-        logger.warning(f"Schema migration check warning on startup: {ex}")
+    run_mig_env = os.getenv("RUN_MIGRATIONS_ON_STARTUP")
+    should_run_migrations = (
+        run_mig_env.strip().lower() in ("true", "1", "yes")
+        if run_mig_env is not None
+        else not bool(os.getenv("VERCEL"))
+    )
+    if should_run_migrations:
+        try:
+            migration_res = ensure_schema_migrations()
+            logger.info(f"Schema migration check: {migration_res.get('message', migration_res)}")
+        except Exception as ex:
+            logger.warning(f"Schema migration check warning on startup: {ex}")
+    else:
+        logger.info("Skipping startup schema migrations (serverless/configured mode).")
 
     try:
         conn_res = test_connection()
