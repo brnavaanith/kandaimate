@@ -8,6 +8,7 @@ import os
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Generator, Optional, Any, Dict, List
+import certifi
 import mysql.connector
 from mysql.connector import pooling
 from dotenv import load_dotenv
@@ -33,10 +34,22 @@ DB_SSL_DISABLED: str = os.getenv("DB_SSL_DISABLED", "").strip().lower()
 _pool: Optional[pooling.MySQLConnectionPool] = None
 
 
+def _is_tidb_cloud(host: str, port: int) -> bool:
+    """
+    Detects TiDB Cloud endpoints by hostname suffix or remote port 4000.
+    """
+    normalized = (host or "").strip().rstrip(".").lower()
+    if normalized == "tidbcloud.com" or normalized.endswith(".tidbcloud.com"):
+        return True
+    if port == 4000 and normalized not in ("localhost", "127.0.0.1", "::1", ""):
+        return True
+    return False
+
+
 def _build_db_config(include_database: bool = True) -> Dict[str, Any]:
     """
-    Builds MySQL connection configuration with optional TLS/SSL for cloud databases
-    while preserving local non-SSL defaults.
+    Builds MySQL connection configuration with strict TLS/SSL for TiDB Cloud
+    and optional TLS/SSL for other cloud databases while preserving local non-SSL defaults.
     """
     cfg: Dict[str, Any] = {
         "host": DB_HOST,
@@ -49,14 +62,30 @@ def _build_db_config(include_database: bool = True) -> Dict[str, Any]:
     }
     if include_database:
         cfg["database"] = DB_NAME
+
+    if _is_tidb_cloud(DB_HOST, DB_PORT):
+        # TiDB Cloud requires TLS; never allow disabling TLS and always verify cert + identity.
+        cfg["ssl_ca"] = DB_SSL_CA or certifi.where()
+        cfg["ssl_verify_cert"] = True
+        cfg["ssl_verify_identity"] = True
+        return cfg
+
+    if DB_SSL_DISABLED in ("true", "1", "yes"):
+        cfg["ssl_disabled"] = True
+        return cfg
+
     if DB_SSL_CA:
         cfg["ssl_ca"] = DB_SSL_CA
         if DB_SSL_VERIFY in ("true", "1", "yes"):
             cfg["ssl_verify_cert"] = True
+            cfg["ssl_verify_identity"] = True
         elif DB_SSL_VERIFY in ("false", "0", "no"):
             cfg["ssl_verify_cert"] = False
-    if DB_SSL_DISABLED in ("true", "1", "yes"):
-        cfg["ssl_disabled"] = True
+    elif DB_SSL_VERIFY in ("true", "1", "yes"):
+        cfg["ssl_ca"] = certifi.where()
+        cfg["ssl_verify_cert"] = True
+        cfg["ssl_verify_identity"] = True
+
     return cfg
 
 
